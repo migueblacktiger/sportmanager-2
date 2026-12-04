@@ -1,0 +1,72 @@
+:host{display:block;min-width:0}
+.venues-page{--border:#23374b;color:var(--text)}
+.venues-header{display:flex;align-items:center;justify-content:space-between;gap:24px;margin-bottom:22px}
+.venues-header h1{margin:9px 0 10px;font-size:clamp(25px,2.4vw,32px);letter-spacing:-.9px}
+.venues-header p{margin:0;color:#9cacc0;font-size:13px;line-height:1.7}
+.venue-notice{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;padding:13px 16px;margin:0 0 18px;border:1px solid;border-radius:8px;line-height:1.7;font-size:12px}
+.venue-notice.success{background:#0d2b23;color:#b4ecc7;border-color:#27784e}
+.venue-notice.error{background:#28121d;color:#ffbcc5;border-color:#8b3039}
+.venue-notice button{border:0;border-bottom:1px solid currentColor;background:transparent;color:inherit}
+.venue-catalog{overflow:hidden;border:1px solid var(--border);border-radius:12px;background:#0a1726}
+.venue-toolbar{display:flex;align-items:end;gap:14px;padding:19px 22px;border-bottom:1px solid var(--border)}
+.venue-search{display:grid;flex:1;gap:8px;color:#bdcbda;font-size:11px;font-weight:600}
+.venue-search input,.venue-dialog input,.venue-dialog select,.venue-dialog textarea{width:100%;min-height:43px;padding:11px 13px;border:1px solid #30485d;border-radius:7px;background:#071321;color:#e5eef6;font-size:12px}
+.venue-dialog textarea{resize:vertical}
+.venue-refresh{min-height:42px;padding:10px 14px;border:1px solid #30475b;border-radius:7px;background:#102133;color:#cedae6;font-size:11px}
+.venue-refresh:hover:not(:disabled){background:#152c41;border-color:#47728a}
+.venue-list-heading{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:19px 22px}
+.venue-list-heading h2{margin:0;font-size:14px}
+.venue-list-heading h2 span{margin-left:7px;padding:3px 7px;border:1px solid #2b4257;border-radius:5px;color:#abc0d3;background:#102235;font-size:10px}
+.venue-list-heading p{margin:0;color:#8fa5ba;font-size:11px}
+.venue-status{margin:0;padding:12px 22px;color:#a3c1d4;font-size:12px}
+.venue-table-scroll{max-height:60vh;overflow:auto}
+.venue-table{width:100%;min-width:930px;border-collapse:collapse;text-align:left}
+.venue-table thead{position:sticky;top:0;z-index:1;background:#102033}
+.venue-table th{padding:13px 17px;border-block:1px solid #263c50;color:#96adc2;font-size:10px;text-transform:uppercase;letter-spacing:.65px}
+.venue-table td{padding:16px 17px;border-bottom:1px solid #1d3042;color:#cad6e2;font-size:11px;vertical-align:middle}
+.venue-table tbody tr:hover{background:#0d1f30}
+.venue-table tbody tr.selected{background:#0c2631}
+.venue-table td:first-child{min-width:155px}
+.venue-table td:first-child small,.venue-description small{display:block;margin-top:5px;color:#8199b0;font-size:9px}
+.venue-name{padding:0;border:0;background:transparent;color:#edf4fb;text-align:left;font-size:12px;font-weight:600}
+.venue-name:hover:not(:disabled){color:var(--cyan)}
+.venue-description{max-width:270px;overflow-wrap:anywhere}
+.venue-description b{font-weight:500}
+.venue-actions{display:flex;flex-wrap:wrap;gap:6px}
+.venue-actions button{padding:7px 9px;border:1px solid #28566a;border-radius:6px;background:#102b38;color:#8fd6e4;font-size:10px}
+.venue-actions button.danger{border-color:#58343f;background:#261a25;color:#e99ba8}
+.venue-status-pill{display:inline-flex;align-items:center;padding:6px 10px;border:1px solid #3c4b5d;border-radius:8px;background:#101e2c;color:#b5c0cd;font-size:10px;white-space:nowrap}
+.venue-status-pill.active{border-color:#207c40;background:#0b291d;color:#5ff06e}
+.venue-empty{padding:38px 24px;text-align:center}
+.venue-empty h3{margin:0 0 8px;font-size:15px}
+.venue-empty p{margin:0;color:#8fa5ba;font-size:12px}
+.venue-footer{padding:14px 22px;border-top:1px solid var(--border);color:#97acc0;font-size:10px}
+.venue-detail{margin-top:18px;padding:22px;border:1px solid #2c465a;border-left:3px solid #398b9a;border-radius:10px;background:#0a1b2a}
+.venue-detail-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
+.detail-label{color:#8da8bc;font-size:9px;font-weight:600;letter-spacing:1.2px}
+.venue-detail h2{margin:8px 0;color:#edf4fb;font-size:17px;overflow-wrap:anywhere}
+.venue-detail small{color:#8fa5ba;font-size:10px}
+.venue-detail dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 22px;margin:20px 0}
+.venue-detail dl div{min-width:0}
+.venue-detail dt{margin-bottom:5px;color:#8fa5ba;font-size:10px}
+.venue-detail dd{margin:0;color:#d4e0ec;font-size:11px;line-height:1.6;overflow-wrap:anywhere}
+.child-venues dd{display:flex;flex-wrap:wrap;gap:7px}
+.child-venues dd span{padding:5px 8px;border:1px solid #17617a;border-radius:16px;color:#dce9f2}
+.venue-dialog{width:min(620px,calc(100vw - 32px));max-height:calc(100dvh - 40px);margin:auto;padding:0;border:1px solid #30485d;border-radius:13px;background:#0b1a2a;color:#edf4fb;box-shadow:0 16px 48px #0004}
+.venue-dialog::backdrop{background:#020812b3}
+.venue-dialog header{display:flex;justify-content:space-between;gap:18px;padding:23px 26px 19px;border-bottom:1px solid #23374b}
+.venue-dialog header .eyebrow{font-size:9px}
+.venue-dialog header h2{margin:8px 0;font-size:21px}
+.venue-dialog header p{margin:0;color:#97aec2;font-size:11px;line-height:1.6}
+.dialog-close{width:30px;height:30px;border:0;border-radius:5px;background:transparent;color:#d5e0ea;font-size:23px}
+.dialog-close:hover:not(:disabled){background:#193044}
+.venue-form-content{padding:22px 26px}
+.venue-dialog fieldset{display:grid;gap:15px;border:0;margin:0;padding:0}
+.venue-dialog fieldset label{display:grid;gap:8px;color:#d4e0ec;font-size:11px;font-weight:600}
+.venue-dialog fieldset b{color:var(--cyan)}
+.venue-form-hint{margin:17px 0 0;color:#92aabd;font-size:10px;line-height:1.6}
+.venue-form-hint.invalid{color:#ff9aa4}
+.venue-dialog footer{display:flex;justify-content:flex-end;gap:10px;padding:17px 26px;border-top:1px solid #263b4e;background:#0c1d2e}
+.dialog-cancel{min-height:40px;padding:10px 16px;border:1px solid #344b60;border-radius:7px;background:transparent;color:#b5c6d7;font-size:11px}
+.venue-dialog button:disabled{cursor:not-allowed;opacity:.5}
+@media(max-width:650px){.venues-header{align-items:flex-start;flex-direction:column}.venues-header>.btn{width:100%}.venue-list-heading p{display:none}.venue-toolbar{padding:16px}.venue-table-scroll{padding:0 12px}.venue-table{display:block;min-width:0}.venue-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}.venue-table tbody{display:block}.venue-table tbody tr{display:grid;grid-template-columns:1fr 1fr;margin-bottom:10px;border:1px solid #2a4055;border-radius:8px;background:#0b1d2e;overflow:hidden}.venue-table td{min-width:0;padding:12px;border:0;font-size:10px;overflow-wrap:anywhere}.venue-table td:first-child{grid-column:1/-1}.venue-table td:nth-child(2){grid-column:1/-1}.venue-table td:last-child{grid-column:1/-1;border-top:1px solid #20374b}.venue-detail dl{grid-template-columns:1fr}.venue-dialog header{padding:20px}.venue-form-content{padding:20px}.venue-dialog footer{padding:15px 20px}.venue-dialog footer button{flex:1}}

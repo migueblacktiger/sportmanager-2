@@ -20,12 +20,13 @@ import { PlayersManagementComponent } from './features/players/players-managemen
 import { PlayerSkillsManagementComponent } from './features/player-skills/player-skills-management.component';
 import { PlayerSportsProfileComponent } from './features/player-profile/player-sports-profile.component';
 import { CompetitionsManagementComponent } from './features/competitions/competitions-management.component';
+import { VenuesManagementComponent } from './features/venues/venues-management.component';
 
-type Page = 'home'|'login'|'register'|'forgot'|'reset-password'|'verify-email'|'two-factor'|'security-settings'|'dashboard'|'sports'|'teams'|'tournaments'|'registrations'|'players'|'player-skills'|'player-sports-profile'|'profile'|'users'|'roles'|'permissions'|'role-permissions'|'competitions';
+type Page = 'home'|'login'|'register'|'forgot'|'reset-password'|'verify-email'|'two-factor'|'security-settings'|'dashboard'|'sports'|'teams'|'tournaments'|'registrations'|'players'|'player-skills'|'player-sports-profile'|'profile'|'users'|'roles'|'permissions'|'role-permissions'|'competitions'|'venues';
 const PUBLIC_PAGES: Page[] = ['home','login','register','forgot','reset-password','verify-email','two-factor'];
-const ADMIN_PAGES: Page[] = ['users','roles','permissions','role-permissions'];
+const ADMIN_PAGES: Page[] = ['users','roles','permissions','role-permissions','venues'];
 const ADMIN_ROLE = 'administrador';
-@Component({ selector:'app-root', standalone:true, imports:[CommonModule, FormsModule, PermissionManagementComponent, RegistrationComponent, RolePermissionAssignmentComponent, SportsManagementComponent, TeamsManagementComponent, TournamentsManagementComponent, TournamentRegistrationsComponent, PlayersManagementComponent, PlayerSkillsManagementComponent, PlayerSportsProfileComponent, CompetitionsManagementComponent], templateUrl:'./app.component.html' })
+@Component({ selector:'app-root', standalone:true, imports:[CommonModule, FormsModule, PermissionManagementComponent, RegistrationComponent, RolePermissionAssignmentComponent, SportsManagementComponent, TeamsManagementComponent, TournamentsManagementComponent, TournamentRegistrationsComponent, PlayersManagementComponent, PlayerSkillsManagementComponent, PlayerSportsProfileComponent, CompetitionsManagementComponent, VenuesManagementComponent], templateUrl:'./app.component.html' })
 export class AppComponent implements OnInit {
   private api = inject(ApiService);
   private authSessionState = inject(AuthSessionState);
@@ -402,7 +403,7 @@ export class AppComponent implements OnInit {
       this.clearTwoFactor();
     }
     if(!PUBLIC_PAGES.includes(page) && !this.session){ this.page='login'; this.mobileMenu=false; this.showToast('Inicia sesión para continuar.'); return; }
-    if(ADMIN_PAGES.includes(page) && !this.isAdmin){ this.mobileMenu=false; this.showToast('Necesitas el rol Administrador para acceder a Seguridad.'); return; }
+    if(ADMIN_PAGES.includes(page) && !this.isAdmin){ this.mobileMenu=false; this.showToast('Necesitas el rol Administrador para acceder a las funciones de administración.'); return; }
     if(page===this.page && page==='role-permissions'){ this.mobileMenu=false; return; }
     if(this.page==='role-permissions' && this.rolePermissionAssignment
       && !this.rolePermissionAssignment.confirmAbandonPendingChanges()) return;

@@ -1,0 +1,159 @@
+<section class="venues-page" aria-labelledby="venues-title">
+  <header class="venues-header">
+    <div>
+      <span class="eyebrow">ADMINISTRACIÓN · HU-GE-01</span>
+      <h1 id="venues-title">Escenarios deportivos</h1>
+      <p>Administra escenarios principales y sus espacios deportivos.</p>
+    </div>
+    <button type="button" class="btn btn-primary" [disabled]="busy || !loaded" (click)="openNew()">
+      ＋ Nuevo escenario
+    </button>
+  </header>
+
+  <p *ngIf="message" class="venue-notice success" role="status">{{message}}</p>
+  <div *ngIf="error" class="venue-notice error" role="alert">
+    <span>{{error}}</span>
+    <button type="button" [disabled]="busy" (click)="refresh()">Actualizar listado</button>
+  </div>
+
+  <div class="venue-catalog" [attr.aria-busy]="busy">
+    <div class="venue-toolbar">
+      <label class="venue-search">
+        <span>Buscar escenario</span>
+        <input type="search" [(ngModel)]="search" placeholder="Nombre, dirección o subescenario" autocomplete="off">
+      </label>
+      <button type="button" class="venue-refresh" [disabled]="busy" (click)="refresh()">
+        {{loading ? 'Cargando…' : 'Actualizar'}}
+      </button>
+    </div>
+
+    <div class="venue-list-heading">
+      <h2>Escenarios registrados <span>{{loaded ? filteredVenues.length : '—'}}</span></h2>
+      <p>Consulta su jerarquía o gestiona sus datos.</p>
+    </div>
+    <p *ngIf="loading" class="venue-status" role="status">Cargando escenarios…</p>
+    <p *ngIf="detailLoading" class="venue-status" role="status">Consultando escenario…</p>
+
+    <div class="venue-table-scroll" tabindex="0" role="region" aria-label="Listado de escenarios deportivos">
+      <table class="venue-table">
+        <thead>
+          <tr>
+            <th scope="col">Escenario</th>
+            <th scope="col">Dirección y descripción</th>
+            <th scope="col">Escenario padre</th>
+            <th scope="col">Estado</th>
+            <th scope="col">Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let venue of filteredVenues; trackBy: trackId"
+              [class.selected]="selected?.id === venue.id">
+            <td>
+              <button type="button" class="venue-name" [disabled]="busy" (click)="showDetail(venue)">
+                {{venue.name}}
+              </button>
+              <small>ID {{venue.id}}</small>
+            </td>
+            <td class="venue-description">
+              <b>{{venue.address || 'Sin dirección registrada'}}</b>
+              <small>{{venue.description || 'Sin descripción'}}</small>
+            </td>
+            <td>{{venue.parentVenue ? venue.parentVenue.name : '—'}}</td>
+            <td><span class="venue-status-pill" [class.active]="venue.active">
+              {{venue.active ? 'Activo' : 'Inactivo'}}
+            </span></td>
+            <td>
+              <div class="venue-actions">
+                <button type="button" [disabled]="busy" (click)="openEdit(venue)">Editar</button>
+                <button type="button" [disabled]="busy" (click)="toggleActive(venue)">
+                  {{venue.active ? 'Desactivar' : 'Activar'}}
+                </button>
+                <button type="button" class="danger" [disabled]="busy" (click)="remove(venue)">Eliminar</button>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div *ngIf="loaded && !loading && !filteredVenues.length" class="venue-empty">
+      <h3>{{venues.length ? 'No hay coincidencias' : 'Aún no hay escenarios registrados'}}</h3>
+      <p>{{venues.length ? 'Prueba con otro nombre, dirección o subescenario.' : 'Registra un escenario para iniciar el catálogo.'}}</p>
+    </div>
+    <footer *ngIf="loaded" class="venue-footer">
+      {{filteredVenues.length}} de {{venues.length}} escenarios
+    </footer>
+  </div>
+
+  <aside *ngIf="selected as venue" class="venue-detail" aria-labelledby="venue-detail-title">
+    <div class="venue-detail-heading">
+      <div>
+        <span class="detail-label" id="venue-detail-title">DETALLE DEL ESCENARIO</span>
+        <h2>{{venue.name}}</h2>
+        <small>ID {{venue.id}}</small>
+      </div>
+      <span class="venue-status-pill" [class.active]="venue.active">{{venue.active ? 'Activo' : 'Inactivo'}}</span>
+    </div>
+    <dl>
+      <div><dt>Dirección</dt><dd>{{venue.address || 'No registrada'}}</dd></div>
+      <div><dt>Descripción</dt><dd>{{venue.description || 'Sin descripción'}}</dd></div>
+      <div><dt>Escenario padre</dt><dd>{{parentName(venue)}}</dd></div>
+      <div class="child-venues">
+        <dt>Subescenarios</dt>
+        <dd *ngIf="venue.childVenues.length">
+          <span *ngFor="let child of venue.childVenues">{{child.name}}</span>
+        </dd>
+        <dd *ngIf="!venue.childVenues.length">No tiene subescenarios registrados.</dd>
+      </div>
+    </dl>
+    <button type="button" class="venue-refresh" [disabled]="busy" (click)="openEdit(venue)">Editar escenario</button>
+  </aside>
+</section>
+
+<dialog #editor class="venue-dialog" aria-labelledby="venue-editor-title" (cancel)="cancelEditor($event)">
+  <form #venueForm="ngForm" (ngSubmit)="save()">
+    <header>
+      <div>
+        <span class="eyebrow">ADMINISTRACIÓN · HU-GE-01</span>
+        <h2 id="venue-editor-title">{{editing ? 'Editar escenario' : 'Registrar escenario'}}</h2>
+        <p>Los campos con * son obligatorios. Puedes asignar un escenario padre.</p>
+      </div>
+      <button type="button" class="dialog-close" [disabled]="saving" (click)="closeEditor()" aria-label="Cerrar formulario">×</button>
+    </header>
+    <div class="venue-form-content">
+      <p *ngIf="formError" class="venue-notice error" role="alert">{{formError}}</p>
+      <fieldset [disabled]="saving">
+        <label>
+          <span>Nombre del escenario <b>*</b></span>
+          <input name="name" [(ngModel)]="form.name" required maxlength="180" pattern=".*\S.*" placeholder="Ej. Coliseo múltiple">
+        </label>
+        <label>
+          <span>Dirección</span>
+          <input name="address" [(ngModel)]="form.address" maxlength="255" placeholder="Dirección del escenario">
+        </label>
+        <label>
+          <span>Descripción</span>
+          <textarea name="description" [(ngModel)]="form.description" maxlength="65535" rows="4" placeholder="Detalles del escenario"></textarea>
+        </label>
+        <label>
+          <span>Escenario padre</span>
+          <select name="parentVenueId" [(ngModel)]="form.parentVenueId">
+            <option [ngValue]="null">Sin escenario padre</option>
+            <option *ngFor="let parent of availableParents" [ngValue]="parent.id">
+              {{parent.name}}{{parent.active ? '' : ' (inactivo)'}}
+            </option>
+          </select>
+        </label>
+      </fieldset>
+      <p class="venue-form-hint" [class.invalid]="!validFields" role="status">
+        {{validationMessage || 'Si se edita, el escenario actual y sus descendientes no aparecen como posibles padres.'}}
+      </p>
+    </div>
+    <footer>
+      <button type="button" class="dialog-cancel" [disabled]="saving" (click)="closeEditor()">Cancelar</button>
+      <button type="submit" class="btn btn-primary" [disabled]="saving || !validFields">
+        {{saving ? 'Guardando…' : editing ? 'Guardar cambios' : 'Registrar escenario'}}
+      </button>
+    </footer>
+  </form>
+</dialog>
