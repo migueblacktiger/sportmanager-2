@@ -1,4 +1,6 @@
-import { IsByteLength, IsOptional, IsString, Matches, MaxLength } from 'class-validator';
+import {
+  IsByteLength, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min,
+} from 'class-validator';
 
 export class CreateVenueDto {
   @IsString()
@@ -15,4 +17,10 @@ export class CreateVenueDto {
   @IsString()
   @IsByteLength(0, 65535)
   description?: string | null;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(2147483647)
+  parentVenueId?: number | null;
 }

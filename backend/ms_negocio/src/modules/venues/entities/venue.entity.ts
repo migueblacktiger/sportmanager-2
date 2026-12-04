@@ -1,8 +1,11 @@
-import { Check, Column, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
+import {
+  Check, Column, Entity, Index, JoinColumn, ManyToOne, OneToMany, PrimaryGeneratedColumn,
+} from 'typeorm';
 
 /** Escenario (sede) donde se disputa un partido. */
 @Entity('venues')
 @Index('UQ_venues_normalized_name', ['normalizedName'], { unique: true })
+@Index('IDX_venues_parent_venue_id', ['parentVenueId'])
 @Check(
   'CHK_venues_name_not_blank',
   "CHAR_LENGTH(TRIM(REPLACE(REPLACE(REPLACE(`name`, CHAR(9), ''), CHAR(10), ''), CHAR(13), ''))) > 0",
@@ -38,4 +41,19 @@ export class Venue {
 
   @Column({ type: 'boolean', default: true })
   active!: boolean;
+
+  @Column({ name: 'parent_venue_id', type: 'int', nullable: true })
+  parentVenueId!: number | null;
+
+  @ManyToOne(() => Venue, venue => venue.childVenues, {
+    nullable: true,
+    cascade: false,
+    onDelete: 'RESTRICT',
+    onUpdate: 'RESTRICT',
+  })
+  @JoinColumn({ name: 'parent_venue_id', foreignKeyConstraintName: 'FK_venues_parent_venue_id' })
+  parentVenue!: Venue | null;
+
+  @OneToMany(() => Venue, venue => venue.parentVenue)
+  childVenues!: Venue[];
 }
