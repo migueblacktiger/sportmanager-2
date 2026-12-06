@@ -79,7 +79,8 @@ class PermissionValidationTest {
     @Test
     void noRolesReturnsFalseWithoutPermissionOnEndpoint() throws Exception {
         request("{\"url\":\"/negocio/sports\",\"method\":\"POST\"}")
-                .andExpect(status().isOk()).andExpect(content().json("{\"allowed\":false}"));
+                .andExpect(status().isOk()).andExpect(content().json("{\"allowed\":false}"))
+                .andExpect(jsonPath("$.userId").doesNotHaveJsonPath());
         verify(userRoles).findAllByUserId(7L);
     }
 
@@ -87,7 +88,9 @@ class PermissionValidationTest {
     void usesSessionIdentityAndAcceptsLowercaseMethod() throws Exception {
         grant("/negocio/sports", "post");
         request("{\"url\":\"/negocio/sports\",\"method\":\"post\",\"userId\":999}")
-                .andExpect(status().isOk()).andExpect(content().json("{\"allowed\":true}"));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.allowed").value(true))
+                .andExpect(jsonPath("$.userId").isString())
+                .andExpect(jsonPath("$.userId").value("7"));
         verify(userRoles).findAllByUserId(7L);
         verify(userRoles, never()).findAllByUserId(999L);
     }

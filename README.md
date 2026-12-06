@@ -18,9 +18,25 @@ Al iniciar se crean únicamente los permisos faltantes del catálogo y los roles
 otorgan permisos automáticamente a ningún rol. Cada usuario registrado
 públicamente recibe el rol `Usuario`.
 
-### Preparar permisos de negocio (HU-GD-01 a HU-GD-05)
+### Habilitar el autoservicio de perfiles
 
-El catalogo versionado de `BusinessPermissionsInitializer` contiene 70 permisos:
+Con `ms_security` actualizado, arranca el servicio una vez con la bandera
+`--seed-own-profile-permissions`. En PowerShell, desde `backend/ms_security`:
+
+```powershell
+.\mvnw.cmd spring-boot:run "-Dspring-boot.run.arguments=--seed-own-profile-permissions"
+```
+
+En Linux/macOS usa `./mvnw` con el mismo argumento. El inicializador registra
+`GET` y `PUT /negocio/me/profiles` con el modelo `OwnProfiles` y concede cada
+permiso nuevo al rol base `Usuario`. Si un permiso ya existe, respeta su
+asignación actual aunque esté revocada. Para conceder un permiso preexistente
+o restaurar uno revocado intencionalmente, asígnalo al rol `Usuario` mediante
+la gestión administrativa de permisos.
+
+### Preparar permisos administrativos de negocio (HU-GD-01 a HU-GD-05)
+
+El catálogo administrativo de `BusinessPermissionsInitializer` contiene 70 permisos:
 los 23 de `Sport`, `Team`, `TeamSport`, `Player` y `PlayerTeam`, mas las rutas de
 torneos, fases, grupos, equipos de grupo, partidos, resultados, anotaciones,
 escenarios y resumen de torneo. Usa las rutas `/negocio` reales de NestJS y

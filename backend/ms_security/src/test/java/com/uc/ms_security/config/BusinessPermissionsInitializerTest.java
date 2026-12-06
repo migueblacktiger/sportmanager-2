@@ -287,6 +287,37 @@ class BusinessPermissionsInitializerTest {
         initializer.run(new DefaultApplicationArguments("--seed-business-permissions"));
     }
 
+    @Test
+    void ownProfileSeedGrantsOnlyGetAndPutToUsuarioAndPreservesRevocation() {
+        Role user = role(81L, AuthService.DEFAULT_ROLE);
+        when(roleRepository.findByNameIgnoreCaseForUpdate(AuthService.DEFAULT_ROLE)).thenReturn(Optional.of(user));
+        var arguments = new DefaultApplicationArguments("--seed-own-profile-permissions");
+
+        initializer.run(arguments);
+        var expected = Map.of("GET /negocio/me/profiles", "OwnProfiles", "PUT /negocio/me/profiles", "OwnProfiles");
+        assertEquals(expected, permissionModels(expected));
+        assertEquals(2, permissions.size());
+        assertEquals(2, assignments.size());
+        String revoked = pair(user.getId(), permissions.get("GET /negocio/me/profiles").getId());
+        String retained = pair(user.getId(), permissions.get("PUT /negocio/me/profiles").getId());
+        assertTrue(assignments.containsKey(revoked));
+        assertTrue(assignments.containsKey(retained));
+
+        assignments.remove(revoked);
+        initializer.run(arguments);
+        assertEquals(2, permissions.size());
+        assertEquals(1, assignments.size());
+        assertTrue(assignments.containsKey(retained));
+        verify(roleRepository, never()).findByNameIgnoreCaseForUpdate(AuthService.ADMIN_ROLE);
+    }
+
+    @Test
+    void ownProfileSeedRejectsAFlagWithValue() {
+        assertThrows(IllegalArgumentException.class,
+                () -> initializer.run(new DefaultApplicationArguments("--seed-own-profile-permissions=false")));
+        verifyNoInteractions(permissionRepository, roleRepository, rolePermissionRepository);
+    }
+
     private Map<String, String> permissionModels(Map<String, String> expected) {
         Map<String, String> result = new LinkedHashMap<>();
         expected.keySet().forEach(key -> {

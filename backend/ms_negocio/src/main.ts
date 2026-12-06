@@ -9,7 +9,7 @@ async function bootstrap() {
   app.setGlobalPrefix('negocio');
   app.enableCors({
     origin: config.getOrThrow<string[]>('CORS_ORIGINS'),
-    methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization'],
   });
   app.useGlobalPipes(new ValidationPipe({

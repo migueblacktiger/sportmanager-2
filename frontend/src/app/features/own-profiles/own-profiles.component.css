@@ -1,0 +1,62 @@
+.profiles-card {
+  max-width: 38rem;
+}
+
+.profile-options {
+  display: grid;
+  gap: 12px;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.profile-options legend {
+  margin-bottom: 12px;
+  padding: 0;
+  font-weight: 600;
+}
+
+.profile-option, .profile-completed {
+  min-height: 44px;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid #293f53;
+  border-radius: 7px;
+  color: #e6eef6;
+  font-size: 0.9rem;
+}
+
+.profile-option {
+  cursor: pointer;
+}
+
+.player-name {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.player-fields {
+  display: grid;
+  gap: 14px;
+}
+
+.player-fields input, .player-fields textarea {
+  font-size: 0.9rem;
+}
+
+.profile-error {
+  color: #ff9fa8;
+}
+
+.form-field .profile-error {
+  margin: 0;
+}
+
+.profile-success {
+  color: var(--green);
+}
+
+.save-profiles {
+  margin-top: 16px;
+}

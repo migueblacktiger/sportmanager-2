@@ -1,0 +1,68 @@
+<section aria-labelledby="own-profiles-title">
+  <header class="page-heading">
+    <div>
+      <h1 id="own-profiles-title">Mis perfiles</h1>
+      <p>Puedes ser Hincha, Jugador o ambos con la misma cuenta.</p>
+    </div>
+  </header>
+
+  <div class="auth-card profiles-card" [attr.aria-busy]="loading || saving">
+    <p *ngIf="loading" role="status">Consultando tus perfiles…</p>
+    <p *ngIf="error" class="profile-error" role="alert">{{ error }}</p>
+    <div role="status">
+      <p *ngIf="success" class="profile-success">{{ success }}</p>
+    </div>
+
+    <button *ngIf="error && !profiles && !loading" type="button" class="btn btn-outline" (click)="load()">
+      Reintentar consulta
+    </button>
+
+    <form *ngIf="profiles as current" [formGroup]="form" (ngSubmit)="save()">
+      <fieldset [disabled]="saving" class="profile-options">
+        <legend>{{ current.hincha && current.jugador ? 'Perfiles completados' : 'Elige los perfiles que quieras completar' }}</legend>
+
+        <p *ngIf="current.hincha; else fanOption" class="profile-completed"><strong>Hincha</strong> · Completado</p>
+        <ng-template #fanOption>
+          <label class="check-label profile-option"><input type="checkbox" formControlName="hincha"> Hincha</label>
+        </ng-template>
+
+        <p *ngIf="current.jugador as player; else playerOption" class="profile-completed">
+          <strong>Jugador</strong> · Completado <span class="player-name">{{ player.name }}</span>
+        </p>
+        <ng-template #playerOption>
+          <label class="check-label profile-option"><input type="checkbox" formControlName="jugador"> Jugador</label>
+        </ng-template>
+
+        <div *ngIf="wantsPlayer" class="player-fields" formGroupName="player">
+          <div class="form-field">
+            <label for="own-player-name">Nombre del jugador</label>
+            <input id="own-player-name" type="text" formControlName="name" autocomplete="name" maxlength="180" required
+              [attr.aria-invalid]="playerFields.name.touched && playerFields.name.invalid"
+              [attr.aria-describedby]="playerFields.name.touched && playerFields.name.invalid ? 'own-player-name-error' : null">
+            <p *ngIf="playerFields.name.touched && playerFields.name.invalid" id="own-player-name-error" class="profile-error">
+              Ingresa un nombre de hasta 180 caracteres.
+            </p>
+          </div>
+          <div class="form-field">
+            <label for="own-player-identification">Identificación (opcional)</label>
+            <input id="own-player-identification" type="text" formControlName="identification" maxlength="80">
+          </div>
+          <div class="form-field">
+            <label for="own-player-description">Descripción (opcional)</label>
+            <textarea id="own-player-description" formControlName="description" rows="3"
+              [attr.aria-invalid]="playerFields.description.touched && playerFields.description.invalid"
+              [attr.aria-describedby]="playerFields.description.touched && playerFields.description.invalid ? 'own-player-description-error' : null"></textarea>
+            <p *ngIf="playerFields.description.touched && playerFields.description.invalid" id="own-player-description-error" class="profile-error">
+              La descripción supera el tamaño permitido. Acórtala para continuar.
+            </p>
+          </div>
+        </div>
+      </fieldset>
+
+      <button *ngIf="!current.hincha || !current.jugador" type="submit" class="btn btn-primary save-profiles"
+        [disabled]="saving || (!wantsFan && !wantsPlayer)">
+        {{ saving ? 'Guardando…' : 'Guardar perfiles' }}
+      </button>
+    </form>
+  </div>
+</section>
