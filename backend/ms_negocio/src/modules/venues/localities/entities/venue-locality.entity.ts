@@ -12,6 +12,10 @@ import { Venue } from '../../entities/venue.entity';
   "CHAR_LENGTH(TRIM(REPLACE(REPLACE(REPLACE(`name`, CHAR(9), ''), CHAR(10), ''), CHAR(13), ''))) > 0",
 )
 @Check('CHK_venue_localities_active_boolean', '`active` IN (0, 1)')
+@Check(
+  'CHK_venue_localities_capacity_positive',
+  '`capacity` IS NULL OR `capacity` > 0',
+)
 export class VenueLocality {
   @PrimaryGeneratedColumn()
   id!: number;
@@ -45,6 +49,9 @@ export class VenueLocality {
 
   @Column({ type: 'text', nullable: true })
   description!: string | null;
+
+  @Column({ type: 'int', unsigned: true, nullable: true })
+  capacity!: number | null;
 
   @Column({ type: 'boolean', default: true })
   active!: boolean;

@@ -29,6 +29,7 @@ describe('VenueLocalitiesService', () => {
       normalizedName: 'norte',
       description: null,
       active: true,
+      capacity: null,
     }, overrides);
 
   beforeEach(() => {
@@ -60,11 +61,25 @@ describe('VenueLocalitiesService', () => {
       name: 'Norte VIP',
       description: 'Gradería norte',
       active: true,
+      capacity: null,
     });
     expect(repository.hasName).toHaveBeenCalledWith(1, 'norte vip', undefined);
     expect(repository.save).toHaveBeenCalledWith(expect.objectContaining({
       venueId: 1,
       normalizedName: 'norte vip',
+    }));
+  });
+
+  it('creates a locality with a capacity', async () => {
+    await expect(service.create(1, {
+      name: 'Sur',
+      capacity: 2500,
+    })).resolves.toMatchObject({
+      name: 'Sur',
+      capacity: 2500,
+    });
+    expect(repository.save).toHaveBeenCalledWith(expect.objectContaining({
+      capacity: 2500,
     }));
   });
 
@@ -131,6 +146,18 @@ describe('VenueLocalitiesService', () => {
     expect(repository.hasName).toHaveBeenCalledWith(1, 'norte', 3);
   });
 
+  it('updates locality capacity', async () => {
+    repository.findById.mockResolvedValue(locality(3, 1));
+
+    await expect(service.update(1, 3, { capacity: 1800 })).resolves.toMatchObject({
+      id: 3,
+      capacity: 1800,
+    });
+    expect(repository.save).toHaveBeenCalledWith(expect.objectContaining({
+      capacity: 1800,
+    }));
+  });
+
   it('updates status without losing the persisted normalized name', async () => {
     repository.findById.mockResolvedValue(locality(3, 1));
 
@@ -180,5 +207,32 @@ describe('VenueLocalitiesService', () => {
 
     await expect(validate(invalidName)).resolves.not.toHaveLength(0);
     await expect(validate(invalidActive)).resolves.not.toHaveLength(0);
+  });
+
+  it.each([
+    ['zero', 0],
+    ['negative', -1],
+    ['decimal', 1.5],
+    ['above the MySQL unsigned int range', 4_294_967_296],
+  ])('rejects a %s capacity', async (_label, capacity) => {
+    const createDto = Object.assign(new CreateVenueLocalityDto(), {
+      name: 'Norte',
+      capacity,
+    });
+    const updateDto = Object.assign(new UpdateVenueLocalityDto(), { capacity });
+
+    await expect(validate(createDto)).resolves.not.toHaveLength(0);
+    await expect(validate(updateDto)).resolves.not.toHaveLength(0);
+  });
+
+  it('allows the maximum MySQL unsigned int capacity and an unset capacity', async () => {
+    const maximum = Object.assign(new CreateVenueLocalityDto(), {
+      name: 'Norte',
+      capacity: 4_294_967_295,
+    });
+    const unset = Object.assign(new CreateVenueLocalityDto(), { name: 'Sur' });
+
+    await expect(validate(maximum)).resolves.toHaveLength(0);
+    await expect(validate(unset)).resolves.toHaveLength(0);
   });
 });

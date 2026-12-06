@@ -4,4 +4,5 @@ export class VenueLocalityResponseDto {
   name!: string;
   description!: string | null;
   active!: boolean;
+  capacity!: number | null;
 }
