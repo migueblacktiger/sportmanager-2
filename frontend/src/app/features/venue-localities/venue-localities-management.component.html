@@ -1,0 +1,150 @@
+<section class="localities-page" aria-labelledby="localities-title">
+  <header class="localities-header">
+    <div>
+      <span class="eyebrow">ADMINISTRACIÓN · HU-GE-03</span>
+      <h1 id="localities-title">Localidades deportivas</h1>
+      <p>Organiza y administra las zonas disponibles dentro de cada escenario.</p>
+    </div>
+    <button type="button" class="btn btn-primary" [disabled]="busy || selectedVenueId === null" (click)="openNew()">
+      ＋ Nueva localidad
+    </button>
+  </header>
+
+  <p *ngIf="message" class="locality-notice success" role="status">{{message}}</p>
+  <div *ngIf="error" class="locality-notice error" role="alert">
+    <span>{{error}}</span>
+    <button type="button" [disabled]="busy" (click)="loadVenues()">Actualizar información</button>
+  </div>
+
+  <section class="locality-catalog" [attr.aria-busy]="busy">
+    <div class="locality-toolbar">
+      <label>
+        <span>Escenario deportivo</span>
+        <select [(ngModel)]="selectedVenueId" (ngModelChange)="onVenueChange()" [disabled]="busy || !loaded">
+          <option [ngValue]="null">Selecciona un escenario</option>
+          <option *ngFor="let venue of venues" [ngValue]="venue.id">
+            {{venue.name}}{{venue.active ? '' : ' (inactivo)'}}
+          </option>
+        </select>
+      </label>
+      <button type="button" class="locality-refresh" [disabled]="busy || selectedVenueId === null" (click)="loadLocalities()">
+        {{loadingLocalities ? 'Cargando…' : 'Actualizar'}}
+      </button>
+    </div>
+
+    <div class="locality-list-heading">
+      <div>
+        <span class="detail-label">LOCALIDADES DEL ESCENARIO</span>
+        <h2>{{selectedVenue?.name || 'Selecciona un escenario'}}</h2>
+      </div>
+      <span class="count-chip">{{loaded && selectedVenueId !== null ? localities.length : '—'}} localidades</span>
+    </div>
+
+    <p *ngIf="loadingVenues" class="locality-status" role="status">Cargando escenarios…</p>
+    <p *ngIf="loadingLocalities" class="locality-status" role="status">Cargando localidades…</p>
+    <p *ngIf="detailLoading" class="locality-status" role="status">Consultando localidad…</p>
+
+    <div class="locality-table-scroll" *ngIf="!loadingLocalities">
+      <table class="locality-table">
+        <thead>
+          <tr>
+            <th scope="col">Localidad</th>
+            <th scope="col">Descripción</th>
+            <th scope="col">Estado</th>
+            <th scope="col">Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let locality of localities; trackBy: trackId"
+              [class.selected]="selected?.id === locality.id">
+            <td>
+              <button type="button" class="locality-name" [disabled]="busy" (click)="showDetail(locality)">
+                {{locality.name}}
+              </button>
+              <small>ID {{locality.id}}</small>
+            </td>
+            <td class="locality-description">{{locality.description || 'Sin descripción'}}</td>
+            <td><span class="locality-status-pill" [class.active]="locality.active">
+              {{locality.active ? 'Activa' : 'Inactiva'}}
+            </span></td>
+            <td>
+              <div class="locality-actions">
+                <button type="button" [disabled]="busy" (click)="openEdit(locality)">Editar</button>
+                <button type="button" [disabled]="busy" (click)="toggleActive(locality)">
+                  {{locality.active ? 'Desactivar' : 'Activar'}}
+                </button>
+                <button type="button" class="danger" [disabled]="busy" (click)="remove(locality)">Eliminar</button>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div *ngIf="loaded && !loadingVenues && !venues.length" class="locality-empty">
+      <h3>No hay escenarios registrados</h3>
+      <p>Registra un escenario antes de gestionar sus localidades.</p>
+    </div>
+    <div *ngIf="loaded && selectedVenueId !== null && !loadingLocalities && !localities.length" class="locality-empty">
+      <h3>Este escenario aún no tiene localidades</h3>
+      <p>Agrega localidades como Norte, Sur, Occidental, Oriental o VIP.</p>
+    </div>
+  </section>
+
+  <aside *ngIf="selected as locality" class="locality-detail" aria-labelledby="locality-detail-title">
+    <div class="locality-detail-heading">
+      <div>
+        <span class="detail-label" id="locality-detail-title">DETALLE DE LA LOCALIDAD</span>
+        <h2>{{locality.name}}</h2>
+        <small>{{selectedVenue?.name}} · ID {{locality.id}}</small>
+      </div>
+      <span class="locality-status-pill" [class.active]="locality.active">
+        {{locality.active ? 'Activa' : 'Inactiva'}}
+      </span>
+    </div>
+    <dl>
+      <div><dt>Escenario</dt><dd>{{selectedVenue?.name}}</dd></div>
+      <div><dt>Descripción</dt><dd>{{locality.description || 'Sin descripción'}}</dd></div>
+    </dl>
+    <button type="button" class="locality-refresh" [disabled]="busy" (click)="openEdit(locality)">Editar localidad</button>
+  </aside>
+</section>
+
+<dialog #editor class="locality-dialog" aria-labelledby="locality-editor-title" (cancel)="cancelEditor($event)">
+  <form #localityForm="ngForm" (ngSubmit)="save()">
+    <header>
+      <div>
+        <span class="eyebrow">ADMINISTRACIÓN · HU-GE-03</span>
+        <h2 id="locality-editor-title">{{editing ? 'Editar localidad' : 'Registrar localidad'}}</h2>
+        <p>Escenario: <b>{{selectedVenue?.name}}</b>. La localidad pertenecerá únicamente a este escenario.</p>
+      </div>
+      <button type="button" class="dialog-close" [disabled]="saving" (click)="closeEditor()" aria-label="Cerrar formulario">×</button>
+    </header>
+    <div class="locality-form-content">
+      <p *ngIf="formError" class="locality-notice error" role="alert">{{formError}}</p>
+      <fieldset [disabled]="saving">
+        <label>
+          <span>Nombre de la localidad <b>*</b></span>
+          <input name="name" [(ngModel)]="form.name" required maxlength="180" pattern=".*\S.*" placeholder="Ej. Occidental">
+        </label>
+        <label>
+          <span>Descripción</span>
+          <textarea name="description" [(ngModel)]="form.description" maxlength="65535" rows="4" placeholder="Descripción opcional"></textarea>
+        </label>
+        <label *ngIf="editing" class="locality-active-field">
+          <input name="active" type="checkbox" [(ngModel)]="form.active">
+          <span>Localidad activa</span>
+        </label>
+      </fieldset>
+      <p class="locality-form-hint" [class.invalid]="!validFields" role="status">
+        {{validationMessage || 'El nombre debe ser único dentro del escenario seleccionado.'}}
+      </p>
+    </div>
+    <footer>
+      <button type="button" class="dialog-cancel" [disabled]="saving" (click)="closeEditor()">Cancelar</button>
+      <button type="submit" class="btn btn-primary" [disabled]="saving || !validFields">
+        {{saving ? 'Guardando…' : editing ? 'Guardar cambios' : 'Registrar localidad'}}
+      </button>
+    </footer>
+  </form>
+</dialog>

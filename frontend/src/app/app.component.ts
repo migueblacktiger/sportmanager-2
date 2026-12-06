@@ -22,13 +22,14 @@ import { PlayerSportsProfileComponent } from './features/player-profile/player-s
 import { CompetitionsManagementComponent } from './features/competitions/competitions-management.component';
 import { VenuesManagementComponent } from './features/venues/venues-management.component';
 import { TournamentVenuesManagementComponent } from './features/tournament-venues/tournament-venues-management.component';
+import { VenueLocalitiesManagementComponent } from './features/venue-localities/venue-localities-management.component';
 
-type Page = 'home'|'login'|'register'|'forgot'|'reset-password'|'verify-email'|'two-factor'|'security-settings'|'dashboard'|'sports'|'teams'|'tournaments'|'registrations'|'players'|'player-skills'|'player-sports-profile'|'profile'|'users'|'roles'|'permissions'|'role-permissions'|'competitions'|'venues'|'tournament-venues';
+type Page = 'home'|'login'|'register'|'forgot'|'reset-password'|'verify-email'|'two-factor'|'security-settings'|'dashboard'|'sports'|'teams'|'tournaments'|'registrations'|'players'|'player-skills'|'player-sports-profile'|'profile'|'users'|'roles'|'permissions'|'role-permissions'|'competitions'|'venues'|'tournament-venues'|'venue-localities';
 const PUBLIC_PAGES: Page[] = ['home','login','register','forgot','reset-password','verify-email','two-factor'];
-const ADMIN_PAGES: Page[] = ['users','roles','permissions','role-permissions','venues','tournament-venues'];
+const ADMIN_PAGES: Page[] = ['users','roles','permissions','role-permissions','venues','tournament-venues','venue-localities'];
 const ADMIN_SECURITY_PAGES: Page[] = ['users','roles','permissions','role-permissions'];
 const ADMIN_ROLE = 'administrador';
-@Component({ selector:'app-root', standalone:true, imports:[CommonModule, FormsModule, PermissionManagementComponent, RegistrationComponent, RolePermissionAssignmentComponent, SportsManagementComponent, TeamsManagementComponent, TournamentsManagementComponent, TournamentRegistrationsComponent, PlayersManagementComponent, PlayerSkillsManagementComponent, PlayerSportsProfileComponent, CompetitionsManagementComponent, VenuesManagementComponent, TournamentVenuesManagementComponent], templateUrl:'./app.component.html' })
+@Component({ selector:'app-root', standalone:true, imports:[CommonModule, FormsModule, PermissionManagementComponent, RegistrationComponent, RolePermissionAssignmentComponent, SportsManagementComponent, TeamsManagementComponent, TournamentsManagementComponent, TournamentRegistrationsComponent, PlayersManagementComponent, PlayerSkillsManagementComponent, PlayerSportsProfileComponent, CompetitionsManagementComponent, VenuesManagementComponent, TournamentVenuesManagementComponent, VenueLocalitiesManagementComponent], templateUrl:'./app.component.html' })
 export class AppComponent implements OnInit {
   private api = inject(ApiService);
   private authSessionState = inject(AuthSessionState);
