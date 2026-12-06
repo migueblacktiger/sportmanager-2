@@ -6,7 +6,9 @@ import { CreateVenueLocalityDto } from './dto/create-venue-locality.dto';
 import { UpdateVenueLocalityDto } from './dto/update-venue-locality.dto';
 import { VenueLocality } from './entities/venue-locality.entity';
 import { VenueLocalityMapper } from './mappers/venue-locality.mapper';
-import { VenueLocalitiesRepository } from './repositories/venue-localities.repository';
+import {
+  VenueLocalitiesRepository, VenueLocalityCapacityConflictError,
+} from './repositories/venue-localities.repository';
 import { VenueLocalitiesService } from './venue-localities.service';
 
 describe('VenueLocalitiesService', () => {
@@ -16,6 +18,7 @@ describe('VenueLocalitiesService', () => {
     findById: jest.Mock;
     hasName: jest.Mock;
     save: jest.Mock;
+    saveWithCapacityGuard: jest.Mock;
     remove: jest.Mock;
   };
   let service: VenueLocalitiesService;
@@ -39,6 +42,7 @@ describe('VenueLocalitiesService', () => {
       findById: jest.fn(),
       hasName: jest.fn().mockResolvedValue(false),
       save: jest.fn(),
+      saveWithCapacityGuard: jest.fn(),
       remove: jest.fn(),
     };
     service = new VenueLocalitiesService(
@@ -49,6 +53,7 @@ describe('VenueLocalitiesService', () => {
       if (!value.id) value.id = 1;
       return value;
     });
+    repository.saveWithCapacityGuard.mockImplementation(async (value: VenueLocality) => value);
   });
 
   it('creates a locality and trims/collapses whitespace for its name and uniqueness key', async () => {
@@ -153,9 +158,18 @@ describe('VenueLocalitiesService', () => {
       id: 3,
       capacity: 1800,
     });
-    expect(repository.save).toHaveBeenCalledWith(expect.objectContaining({
+    expect(repository.saveWithCapacityGuard).toHaveBeenCalledWith(expect.objectContaining({
       capacity: 1800,
     }));
+  });
+
+  it('rejects reducing physical capacity below configured or committed inventory', async () => {
+    repository.findById.mockResolvedValue(locality(3, 1, { capacity: 200 }));
+    repository.saveWithCapacityGuard.mockRejectedValue(new VenueLocalityCapacityConflictError());
+
+    await expect(service.update(1, 3, { capacity: 100 }))
+      .rejects.toBeInstanceOf(ConflictException);
+    expect(repository.save).not.toHaveBeenCalled();
   });
 
   it('updates status without losing the persisted normalized name', async () => {

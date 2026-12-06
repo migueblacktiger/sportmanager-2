@@ -28,7 +28,9 @@ public class BusinessPermissionsInitializer implements ApplicationRunner {
     private static final String OWN_PROFILES_OPTION = "seed-own-profile-permissions";
     private static final List<Definition> OWN_PROFILE_PERMISSIONS = List.of(
             new Definition("OwnProfiles", "/negocio/me/profiles", "GET"),
-            new Definition("OwnProfiles", "/negocio/me/profiles", "PUT")
+            new Definition("OwnProfiles", "/negocio/me/profiles", "PUT"),
+            new Definition("TicketSale", "/negocio/ticket-sales/matches", "GET"),
+            new Definition("TicketSale", "/negocio/ticket-sales/matches/{matchId}/localities", "GET")
     );
     private static final List<Definition> CATALOG = List.of(
             new Definition("Sport", "/negocio/sports", "POST"),
@@ -117,6 +119,12 @@ public class BusinessPermissionsInitializer implements ApplicationRunner {
             new Definition("Match", "/negocio/phases/{phaseId}/matches", "GET"),
             new Definition("Match", "/negocio/matches/{id}", "GET"),
             new Definition("Match", "/negocio/matches/{id}", "DELETE"),
+            new Definition("MatchTicketInventory", "/negocio/matches/{matchId}/ticket-sale", "PATCH"),
+            new Definition(
+                    "MatchTicketInventory",
+                    "/negocio/matches/{matchId}/ticket-localities/{localityId}",
+                    "PUT"),
+            new Definition("MatchTicketInventory", "/negocio/matches/{matchId}/ticket-localities", "GET"),
             new Definition("CompetitionGroup", "/negocio/tournaments/{tournamentId}/phases/{phaseId}/groups", "POST"),
             new Definition("CompetitionGroup", "/negocio/tournaments/{tournamentId}/phases/{phaseId}/groups", "GET"),
             new Definition("CompetitionGroup", "/negocio/groups/{id}", "GET"),

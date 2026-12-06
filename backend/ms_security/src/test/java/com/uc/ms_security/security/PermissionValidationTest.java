@@ -103,6 +103,15 @@ class PermissionValidationTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.allowed").value(true));
     }
 
+    @Test
+    void ticketInventoryTemplatesMatchNumericIdsWithoutBroadeningRoutes() throws Exception {
+        grant("/negocio/matches/{matchId}/ticket-localities/{localityId}", "PUT");
+        request("{\"url\":\"/negocio/matches/12/ticket-localities/8\",\"method\":\"PUT\"}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.allowed").value(true));
+        request("{\"url\":\"/negocio/matches/12/ticket-localities/8/extra\",\"method\":\"PUT\"}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.allowed").value(false));
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"/otro/sports/15", "/negocio/sports/15/extra", "/negocio/sports/name"})
     void doesNotBroadenRouteMatching(String route) throws Exception {

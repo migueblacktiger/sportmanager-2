@@ -26,6 +26,7 @@ import { MatchResultsModule } from './modules/match-results/match-results.module
 import { MatchAudiencesModule } from './modules/match-audiences/match-audiences.module';
 import { TournamentOverviewModule } from './modules/tournament-overview/tournament-overview.module';
 import { TournamentVenuesModule } from './modules/tournament-venues/tournament-venues.module';
+import { TicketInventoryModule } from './modules/ticket-inventory/ticket-inventory.module';
 
 @Module({
   imports: [
@@ -53,6 +54,7 @@ import { TournamentVenuesModule } from './modules/tournament-venues/tournament-v
     MatchAudiencesModule,
     TournamentOverviewModule,
     TournamentVenuesModule,
+    TicketInventoryModule,
   ],
   controllers: [AppController],
   providers: [AppService],
