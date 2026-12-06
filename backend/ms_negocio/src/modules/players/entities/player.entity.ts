@@ -2,6 +2,7 @@ import { Check, Column, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
 
 @Entity('players')
 @Index('UQ_players_normalized_identification', ['normalizedIdentification'], { unique: true })
+@Index('UQ_players_user_id', ['userId'], { unique: true })
 @Check('CHK_players_identification_not_blank', '`identification` IS NULL OR CHAR_LENGTH(TRIM(`identification`)) > 0')
 @Check(
   'CHK_players_name_not_blank',
@@ -11,6 +12,10 @@ import { Check, Column, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
 export class Player {
   @PrimaryGeneratedColumn()
   id!: number;
+
+  // Referencia lógica a User.id en ms_security. Los jugadores sin cuenta conservan NULL.
+  @Column({ name: 'user_id', type: 'bigint', nullable: true })
+  userId?: string | null;
 
   @Column({ type: 'varchar', length: 180, charset: 'utf8mb4', collation: 'utf8mb4_bin' })
   name!: string;

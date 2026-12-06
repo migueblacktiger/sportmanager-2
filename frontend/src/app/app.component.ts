@@ -19,17 +19,20 @@ import { TournamentRegistrationsComponent } from './features/tournament-registra
 import { PlayersManagementComponent } from './features/players/players-management.component';
 import { PlayerSkillsManagementComponent } from './features/player-skills/player-skills-management.component';
 import { PlayerSportsProfileComponent } from './features/player-profile/player-sports-profile.component';
+import { OwnProfilesComponent } from './features/own-profiles/own-profiles.component';
 import { CompetitionsManagementComponent } from './features/competitions/competitions-management.component';
 import { VenuesManagementComponent } from './features/venues/venues-management.component';
 import { TournamentVenuesManagementComponent } from './features/tournament-venues/tournament-venues-management.component';
 import { VenueLocalitiesManagementComponent } from './features/venue-localities/venue-localities-management.component';
 
 type Page = 'home'|'login'|'register'|'forgot'|'reset-password'|'verify-email'|'two-factor'|'security-settings'|'dashboard'|'sports'|'teams'|'tournaments'|'registrations'|'players'|'player-skills'|'player-sports-profile'|'profile'|'users'|'roles'|'permissions'|'role-permissions'|'competitions'|'venues'|'tournament-venues'|'venue-localities';
+type Page = 'home'|'login'|'register'|'forgot'|'reset-password'|'verify-email'|'two-factor'|'security-settings'|'dashboard'|'sports'|'teams'|'tournaments'|'registrations'|'players'|'player-skills'|'player-sports-profile'|'profile'|'own-profiles'|'users'|'roles'|'permissions'|'role-permissions'|'competitions';
 const PUBLIC_PAGES: Page[] = ['home','login','register','forgot','reset-password','verify-email','two-factor'];
 const ADMIN_PAGES: Page[] = ['users','roles','permissions','role-permissions','venues','tournament-venues','venue-localities'];
 const ADMIN_SECURITY_PAGES: Page[] = ['users','roles','permissions','role-permissions'];
 const ADMIN_ROLE = 'administrador';
 @Component({ selector:'app-root', standalone:true, imports:[CommonModule, FormsModule, PermissionManagementComponent, RegistrationComponent, RolePermissionAssignmentComponent, SportsManagementComponent, TeamsManagementComponent, TournamentsManagementComponent, TournamentRegistrationsComponent, PlayersManagementComponent, PlayerSkillsManagementComponent, PlayerSportsProfileComponent, CompetitionsManagementComponent, VenuesManagementComponent, TournamentVenuesManagementComponent, VenueLocalitiesManagementComponent], templateUrl:'./app.component.html' })
+@Component({ selector:'app-root', standalone:true, imports:[CommonModule, FormsModule, PermissionManagementComponent, RegistrationComponent, RolePermissionAssignmentComponent, SportsManagementComponent, TeamsManagementComponent, TournamentsManagementComponent, TournamentRegistrationsComponent, PlayersManagementComponent, PlayerSkillsManagementComponent, PlayerSportsProfileComponent, OwnProfilesComponent, CompetitionsManagementComponent], templateUrl:'./app.component.html' })
 export class AppComponent implements OnInit {
   private api = inject(ApiService);
   private authSessionState = inject(AuthSessionState);
@@ -209,13 +212,13 @@ export class AppComponent implements OnInit {
     this.mobileMenu=false;
     if(hadLocalSession) this.showToast('Tu sesión expiró. Inicia sesión nuevamente.');
   }
-  startSession(r:AuthResponse, message:string){
+  startSession(r:AuthResponse, message:string, destination:Page = 'dashboard'){
     localStorage.setItem(TOKEN_KEY, r.token);
     this.session=r; this.loginPassword='';
-    this.nav('dashboard'); this.showToast(message);
+    this.nav(destination); this.showToast(message);
   }
   onRegistrationSuccess(response: AuthResponse): void {
-    this.startSession(response, 'Cuenta creada correctamente. ¡Bienvenido!');
+    this.startSession(response, 'Cuenta creada. Ya puedes completar tus perfiles.', 'own-profiles');
   }
   login(){
     if (this.authLoading) return;

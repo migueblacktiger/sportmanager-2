@@ -12,6 +12,7 @@ import { TeamSportsModule } from './modules/team-sports/team-sports.module';
 import { TournamentsModule } from './modules/tournaments/tournaments.module';
 import { TournamentRegistrationsModule } from './modules/tournament-registrations/tournament-registrations.module';
 import { PlayersModule } from './modules/players/players.module';
+import { OwnProfilesModule } from './modules/own-profiles/own-profiles.module';
 import { PlayerSkillsModule } from './modules/player-skills/player-skills.module';
 import { PlayerTeamsModule } from './modules/player-teams/player-teams.module';
 import { TournamentPhasesModule } from './modules/tournament-phases/tournament-phases.module';
@@ -38,6 +39,7 @@ import { TournamentVenuesModule } from './modules/tournament-venues/tournament-v
     TournamentsModule,
     TournamentRegistrationsModule,
     PlayersModule,
+    OwnProfilesModule,
     PlayerSkillsModule,
     PlayerTeamsModule,
     TournamentPhasesModule,

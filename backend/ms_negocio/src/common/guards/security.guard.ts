@@ -9,6 +9,8 @@ import type { Request } from 'express';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
 import type { PermissionValidationRequestDto } from '../dto/permission-validation.dto';
 
+const MAX_USER_ID = 9223372036854775807n;
+
 @Injectable()
 export class SecurityGuard implements CanActivate {
   constructor(private readonly config: ConfigService, private readonly reflector: Reflector) {}
@@ -22,7 +24,7 @@ export class SecurityGuard implements CanActivate {
       context.getHandler(), context.getClass(),
     ])) return true;
 
-    const request = context.switchToHttp().getRequest<Request>();
+    const request = context.switchToHttp().getRequest<Request & { authenticatedUserId?: string }>();
     const authorization = request.headers.authorization;
     if (!authorization || !/^Bearer [^\s]+$/i.test(authorization)) {
       throw new UnauthorizedException('Bearer token faltante o invalido');
@@ -33,7 +35,7 @@ export class SecurityGuard implements CanActivate {
       throw new ForbiddenException('Ruta fuera del espacio de negocio');
     }
     const body: PermissionValidationRequestDto = { url, method: request.method };
-    let allowed: boolean;
+    let authenticatedUserId: string | undefined;
     try {
       const response = await axios.post<unknown>(
         `${this.config.getOrThrow<string>('MS_SECURITY')}/api/internal/security/permissions-validation`,
@@ -49,7 +51,13 @@ export class SecurityGuard implements CanActivate {
           || !('allowed' in data) || typeof data.allowed !== 'boolean') {
         throw new Error('Respuesta de seguridad invalida');
       }
-      allowed = data.allowed;
+      if (data.allowed) {
+        const userId = 'userId' in data ? data.userId : undefined;
+        if (typeof userId !== 'string' || !/^[1-9][0-9]{0,18}$/.test(userId) || BigInt(userId) > MAX_USER_ID) {
+          throw new Error('Identidad de seguridad invalida');
+        }
+        authenticatedUserId = userId;
+      }
     } catch (error: unknown) {
       if (axios.isAxiosError(error)) {
         if (error.response?.status === 401) {
@@ -61,7 +69,8 @@ export class SecurityGuard implements CanActivate {
       }
       throw new ServiceUnavailableException('No fue posible comprobar los permisos');
     }
-    if (!allowed) throw new ForbiddenException('Operacion no permitida');
+    if (authenticatedUserId === undefined) throw new ForbiddenException('Operacion no permitida');
+    request.authenticatedUserId = authenticatedUserId;
     return true;
   }
 }

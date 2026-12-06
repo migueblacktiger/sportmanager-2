@@ -18,7 +18,13 @@ const isAxiosError = jest.mocked(axios.default.isAxiosError);
 describe('SecurityGuard', () => {
   let guard: SecurityGuard;
   let context: ExecutionContext;
-  let request: { path: string; method: string; headers: { authorization?: string } };
+  let request: {
+    path: string;
+    method: string;
+    headers: { authorization?: string };
+    body?: { userId: string };
+    authenticatedUserId?: string;
+  };
   let publicRoute: boolean;
 
   beforeEach(() => {
@@ -37,19 +43,32 @@ describe('SecurityGuard', () => {
   });
 
   it('forwards the original bearer, method, prefixed path and timeout', async () => {
-    post.mockResolvedValue({ status: 200, data: { allowed: true } });
+    request.body = { userId: '999' };
+    post.mockResolvedValue({ status: 200, data: { allowed: true, userId: '9223372036854775807' } });
     await expect(guard.canActivate(context)).resolves.toBe(true);
     expect(post).toHaveBeenCalledWith(
       'http://localhost:8181/api/internal/security/permissions-validation',
       { url: '/negocio/sports/15', method: 'DELETE' },
       { headers: { Authorization: 'Bearer original-token' }, timeout: 1700, maxRedirects: 0 },
     );
+    expect(request.authenticatedUserId).toBe('9223372036854775807');
   });
 
   it('denies an explicit false', async () => {
     post.mockResolvedValue({ status: 200, data: { allowed: false } });
     await expect(guard.canActivate(context)).rejects.toBeInstanceOf(ForbiddenException);
+    expect(request.authenticatedUserId).toBeUndefined();
   });
+
+  it.each([{}, { userId: null }, { userId: 7 }, { userId: '' }, { userId: '0' }, { userId: '-7' },
+    { userId: '07' }, { userId: '7\n' }, { userId: '1e3' }, { userId: '9223372036854775808' }])(
+    'rejects an authorization with missing or invalid identity %j', async (identity) => {
+      request.body = { userId: '7' };
+      post.mockResolvedValue({ status: 200, data: { allowed: true, ...identity } });
+      await expect(guard.canActivate(context)).rejects.toBeInstanceOf(ServiceUnavailableException);
+      expect(request.authenticatedUserId).toBeUndefined();
+    },
+  );
 
   it.each([undefined, '', 'Basic token', 'Bearer ', 'Bearer token extra'])('rejects malformed bearer %s', async (header) => {
     request.headers.authorization = header;
@@ -62,6 +81,7 @@ describe('SecurityGuard', () => {
     delete request.headers.authorization;
     await expect(guard.canActivate(context)).resolves.toBe(true);
     expect(post).not.toHaveBeenCalled();
+    expect(request.authenticatedUserId).toBeUndefined();
   });
 
   it.each([null, {}, { allowed: 'true' }, { allowed: 1 }])('fails closed for invalid response %j', async (data) => {
