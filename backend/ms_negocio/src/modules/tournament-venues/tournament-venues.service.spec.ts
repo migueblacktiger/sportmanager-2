@@ -128,8 +128,13 @@ describe('TournamentVenuesService', () => {
     repository.findAssociation.mockResolvedValue(association());
     repository.hasScheduledMatches.mockResolvedValue(true);
 
-    await expect(service.remove(8, 3))
-      .rejects.toThrow('hay partidos programados del torneo que lo utilizan');
+    const error = await service.remove(8, 3).catch(reason => reason);
+
+    expect(error).toBeInstanceOf(ConflictException);
+    if (!(error instanceof ConflictException)) {
+      throw new Error('Expected a ConflictException when a scheduled match uses the venue');
+    }
+    expect(error.getStatus()).toBe(409);
     expect(repository.removeAssociation).not.toHaveBeenCalled();
   });
 });

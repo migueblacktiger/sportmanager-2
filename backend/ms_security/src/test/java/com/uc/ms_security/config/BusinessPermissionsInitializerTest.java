@@ -21,7 +21,7 @@ import com.uc.ms_security.repository.RoleRepository;
 import com.uc.ms_security.service.AuthService;
 
 class BusinessPermissionsInitializerTest {
-    private static final int CURRENT_CATALOG_SIZE = 90;
+    private static final int CURRENT_CATALOG_SIZE = 99;
     private static final Map<String, String> EXPECTED = Map.ofEntries(
             Map.entry("POST /negocio/sports", "Sport"),
             Map.entry("GET /negocio/sports", "Sport"),
@@ -65,7 +65,16 @@ class BusinessPermissionsInitializerTest {
             Map.entry("DELETE /negocio/matches/{matchId}/audiences/tickets/{fanId}", "MatchAudience"),
             Map.entry("POST /negocio/matches/{matchId}/audiences/bets", "MatchAudience"),
             Map.entry("GET /negocio/matches/{matchId}/audiences/bets", "MatchAudience"),
-            Map.entry("DELETE /negocio/matches/{matchId}/audiences/bets/{fanId}", "MatchAudience")
+            Map.entry("DELETE /negocio/matches/{matchId}/audiences/bets/{fanId}", "MatchAudience"),
+            Map.entry("POST /negocio/tournaments/{tournamentId}/venues", "TournamentVenue"),
+            Map.entry("GET /negocio/tournaments/{tournamentId}/venues", "TournamentVenue"),
+            Map.entry("GET /negocio/venues/{venueId}/tournaments", "TournamentVenue"),
+            Map.entry("DELETE /negocio/tournaments/{tournamentId}/venues/{venueId}", "TournamentVenue"),
+            Map.entry("POST /negocio/venues/{venueId}/localities", "VenueLocality"),
+            Map.entry("GET /negocio/venues/{venueId}/localities", "VenueLocality"),
+            Map.entry("GET /negocio/venues/{venueId}/localities/{localityId}", "VenueLocality"),
+            Map.entry("PATCH /negocio/venues/{venueId}/localities/{localityId}", "VenueLocality"),
+            Map.entry("DELETE /negocio/venues/{venueId}/localities/{localityId}", "VenueLocality")
     );
 
     private PermissionRepository permissionRepository;
@@ -132,6 +141,24 @@ class BusinessPermissionsInitializerTest {
         assertEquals("Tournament", permissions.get("GET /negocio/tournaments/{id}").getModel());
         assertEquals("Tournament", permissions.get("PATCH /negocio/tournaments/{id}").getModel());
         assertEquals("Tournament", permissions.get("DELETE /negocio/tournaments/{id}").getModel());
+        assertEquals("TournamentVenue", permissions.get(
+                "POST /negocio/tournaments/{tournamentId}/venues").getModel());
+        assertEquals("TournamentVenue", permissions.get(
+                "GET /negocio/tournaments/{tournamentId}/venues").getModel());
+        assertEquals("TournamentVenue", permissions.get(
+                "GET /negocio/venues/{venueId}/tournaments").getModel());
+        assertEquals("TournamentVenue", permissions.get(
+                "DELETE /negocio/tournaments/{tournamentId}/venues/{venueId}").getModel());
+        assertEquals("VenueLocality", permissions.get(
+                "POST /negocio/venues/{venueId}/localities").getModel());
+        assertEquals("VenueLocality", permissions.get(
+                "GET /negocio/venues/{venueId}/localities").getModel());
+        assertEquals("VenueLocality", permissions.get(
+                "GET /negocio/venues/{venueId}/localities/{localityId}").getModel());
+        assertEquals("VenueLocality", permissions.get(
+                "PATCH /negocio/venues/{venueId}/localities/{localityId}").getModel());
+        assertEquals("VenueLocality", permissions.get(
+                "DELETE /negocio/venues/{venueId}/localities/{localityId}").getModel());
         assertEquals("TournamentPhase", permissions.get(
                 "POST /negocio/tournaments/{tournamentId}/phases").getModel());
         assertEquals("TournamentPhase", permissions.get(
