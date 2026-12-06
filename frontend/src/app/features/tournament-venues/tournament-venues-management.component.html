@@ -1,0 +1,110 @@
+<section class="tournament-venues-page" aria-labelledby="tournament-venues-title">
+  <header class="tournament-venues-header">
+    <div>
+      <span class="eyebrow">ADMINISTRACIÓN · HU-GE-02</span>
+      <h1 id="tournament-venues-title">Escenarios de torneos</h1>
+      <p>Asocia escenarios activos a torneos y consulta dónde se utiliza cada escenario.</p>
+    </div>
+    <button type="button" class="venue-refresh" [disabled]="busy" (click)="loadCatalog()">
+      {{loading ? 'Cargando…' : 'Actualizar'}}
+    </button>
+  </header>
+
+  <p *ngIf="message" class="association-notice success" role="status">{{message}}</p>
+  <div *ngIf="error" class="association-notice error" role="alert">
+    <span>{{error}}</span>
+    <button type="button" [disabled]="busy" (click)="loadCatalog()">Actualizar información</button>
+  </div>
+
+  <div class="association-layout" [attr.aria-busy]="busy">
+    <section class="association-panel">
+      <header class="panel-heading">
+        <div>
+          <span class="detail-label">ASIGNACIÓN</span>
+          <h2>Escenarios del torneo</h2>
+        </div>
+        <span class="count-chip">{{tournamentVenues.length}} asignados</span>
+      </header>
+
+      <div class="association-controls">
+        <label>
+          <span>Torneo</span>
+          <select [(ngModel)]="selectedTournamentId" (ngModelChange)="onTournamentChange()" [disabled]="busy || !loaded">
+            <option [ngValue]="null">Selecciona un torneo</option>
+            <option *ngFor="let tournament of tournaments" [ngValue]="tournament.id">{{tournament.name}}</option>
+          </select>
+        </label>
+        <label>
+          <span>Escenario activo</span>
+          <select [(ngModel)]="selectedVenueToAssignId" [disabled]="busy || !availableVenues.length">
+            <option [ngValue]="null">Selecciona un escenario</option>
+            <option *ngFor="let venue of availableVenues" [ngValue]="venue.id">{{venue.name}}</option>
+          </select>
+        </label>
+        <button type="button" class="btn btn-primary" [disabled]="busy || !selectedTournamentId || !selectedVenueToAssignId" (click)="assign()">
+          ＋ Asignar escenario
+        </button>
+      </div>
+      <p *ngIf="selectedTournamentId && !availableVenues.length && !loading" class="association-hint">
+        No hay escenarios activos disponibles para asociar a este torneo.
+      </p>
+      <p *ngIf="loadingTournamentVenues" class="association-status" role="status">Consultando escenarios del torneo…</p>
+
+      <div class="association-list" *ngIf="!loadingTournamentVenues">
+        <article class="association-card" *ngFor="let association of tournamentVenues; trackBy: trackVenueId">
+          <div class="association-icon" aria-hidden="true">▣</div>
+          <div class="association-copy">
+            <b>{{association.venue.name}}</b>
+            <small>{{association.venue.active ? 'Activo' : 'Inactivo'}} · Torneo: {{association.tournament.name}}</small>
+          </div>
+          <button type="button" class="remove-association" [disabled]="busy" (click)="remove(association)">
+            Retirar
+          </button>
+        </article>
+        <div *ngIf="loaded && selectedTournamentId && !tournamentVenues.length" class="association-empty">
+          <h3>Este torneo aún no tiene escenarios</h3>
+          <p>Selecciona un escenario activo para asociarlo.</p>
+        </div>
+        <div *ngIf="loaded && !tournaments.length" class="association-empty">
+          <h3>No hay torneos registrados</h3>
+          <p>Registra un torneo antes de asignarle escenarios.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="association-panel venue-usage-panel">
+      <header class="panel-heading">
+        <div>
+          <span class="detail-label">CONSULTA INVERSA</span>
+          <h2>Torneos por escenario</h2>
+        </div>
+        <span class="count-chip">{{venueTournaments.length}} torneos</span>
+      </header>
+
+      <label class="usage-select">
+        <span>Escenario</span>
+        <select [(ngModel)]="selectedVenueId" (ngModelChange)="onVenueChange()" [disabled]="busy || !loaded">
+          <option [ngValue]="null">Selecciona un escenario</option>
+          <option *ngFor="let venue of venues" [ngValue]="venue.id">
+            {{venue.name}}{{venue.active ? '' : ' (inactivo)'}}
+          </option>
+        </select>
+      </label>
+      <p *ngIf="loadingVenueTournaments" class="association-status" role="status">Consultando torneos…</p>
+      <div class="usage-list" *ngIf="!loadingVenueTournaments">
+        <article *ngFor="let association of venueTournaments; trackBy: trackTournamentId">
+          <span aria-hidden="true">♜</span>
+          <div><b>{{association.tournament.name}}</b><small>ID {{association.tournamentId}}</small></div>
+        </article>
+        <div *ngIf="loaded && selectedVenueId && !venueTournaments.length" class="association-empty compact">
+          <h3>Sin torneos asociados</h3>
+          <p>Este escenario todavía no se utiliza en un torneo.</p>
+        </div>
+        <div *ngIf="loaded && !venues.length" class="association-empty compact">
+          <h3>No hay escenarios registrados</h3>
+          <p>Registra un escenario antes de asociarlo a un torneo.</p>
+        </div>
+      </div>
+    </section>
+  </div>
+</section>

@@ -21,11 +21,17 @@ import { PlayerSkillsManagementComponent } from './features/player-skills/player
 import { PlayerSportsProfileComponent } from './features/player-profile/player-sports-profile.component';
 import { OwnProfilesComponent } from './features/own-profiles/own-profiles.component';
 import { CompetitionsManagementComponent } from './features/competitions/competitions-management.component';
+import { VenuesManagementComponent } from './features/venues/venues-management.component';
+import { TournamentVenuesManagementComponent } from './features/tournament-venues/tournament-venues-management.component';
+import { VenueLocalitiesManagementComponent } from './features/venue-localities/venue-localities-management.component';
 
+type Page = 'home'|'login'|'register'|'forgot'|'reset-password'|'verify-email'|'two-factor'|'security-settings'|'dashboard'|'sports'|'teams'|'tournaments'|'registrations'|'players'|'player-skills'|'player-sports-profile'|'profile'|'users'|'roles'|'permissions'|'role-permissions'|'competitions'|'venues'|'tournament-venues'|'venue-localities';
 type Page = 'home'|'login'|'register'|'forgot'|'reset-password'|'verify-email'|'two-factor'|'security-settings'|'dashboard'|'sports'|'teams'|'tournaments'|'registrations'|'players'|'player-skills'|'player-sports-profile'|'profile'|'own-profiles'|'users'|'roles'|'permissions'|'role-permissions'|'competitions';
 const PUBLIC_PAGES: Page[] = ['home','login','register','forgot','reset-password','verify-email','two-factor'];
-const ADMIN_PAGES: Page[] = ['users','roles','permissions','role-permissions'];
+const ADMIN_PAGES: Page[] = ['users','roles','permissions','role-permissions','venues','tournament-venues','venue-localities'];
+const ADMIN_SECURITY_PAGES: Page[] = ['users','roles','permissions','role-permissions'];
 const ADMIN_ROLE = 'administrador';
+@Component({ selector:'app-root', standalone:true, imports:[CommonModule, FormsModule, PermissionManagementComponent, RegistrationComponent, RolePermissionAssignmentComponent, SportsManagementComponent, TeamsManagementComponent, TournamentsManagementComponent, TournamentRegistrationsComponent, PlayersManagementComponent, PlayerSkillsManagementComponent, PlayerSportsProfileComponent, CompetitionsManagementComponent, VenuesManagementComponent, TournamentVenuesManagementComponent, VenueLocalitiesManagementComponent], templateUrl:'./app.component.html' })
 @Component({ selector:'app-root', standalone:true, imports:[CommonModule, FormsModule, PermissionManagementComponent, RegistrationComponent, RolePermissionAssignmentComponent, SportsManagementComponent, TeamsManagementComponent, TournamentsManagementComponent, TournamentRegistrationsComponent, PlayersManagementComponent, PlayerSkillsManagementComponent, PlayerSportsProfileComponent, OwnProfilesComponent, CompetitionsManagementComponent], templateUrl:'./app.component.html' })
 export class AppComponent implements OnInit {
   private api = inject(ApiService);
@@ -403,7 +409,7 @@ export class AppComponent implements OnInit {
       this.clearTwoFactor();
     }
     if(!PUBLIC_PAGES.includes(page) && !this.session){ this.page='login'; this.mobileMenu=false; this.showToast('Inicia sesión para continuar.'); return; }
-    if(ADMIN_PAGES.includes(page) && !this.isAdmin){ this.mobileMenu=false; this.showToast('Necesitas el rol Administrador para acceder a Seguridad.'); return; }
+    if(ADMIN_PAGES.includes(page) && !this.isAdmin){ this.mobileMenu=false; this.showToast('Necesitas el rol Administrador para acceder a las funciones de administración.'); return; }
     if(page===this.page && page==='role-permissions'){ this.mobileMenu=false; return; }
     if(this.page==='role-permissions' && this.rolePermissionAssignment
       && !this.rolePermissionAssignment.confirmAbandonPendingChanges()) return;
@@ -412,12 +418,13 @@ export class AppComponent implements OnInit {
       this.recoveryMessage = ''; this.recoveryError = ''; this.resetComplete = false;
     }
     this.page=page; this.mobileMenu=false; this.toast=''; this.search='';
-    if(ADMIN_PAGES.includes(page)) this.loadAdminData();
+    if(ADMIN_SECURITY_PAGES.includes(page)) this.loadAdminData();
     if(page==='profile') this.loadMyProfile();
     if(page==='security-settings') void this.loadTwoFactorSettings();
   }
   openAdmin(){ this.nav('role-permissions'); }
   isAdminPage():boolean{ return ADMIN_PAGES.includes(this.page); }
+  isSecurityAdminPage():boolean{ return ADMIN_SECURITY_PAGES.includes(this.page); }
   showToast(message:string){this.toast=message;setTimeout(()=>{if(this.toast===message)this.toast='';},3500);}
 
   /* ======================= Carga de datos de seguridad ======================= */
