@@ -19,18 +19,37 @@ import { TournamentRegistrationsComponent } from './features/tournament-registra
 import { PlayersManagementComponent } from './features/players/players-management.component';
 import { PlayerSkillsManagementComponent } from './features/player-skills/player-skills-management.component';
 import { PlayerSportsProfileComponent } from './features/player-profile/player-sports-profile.component';
+import { OwnProfilesComponent } from './features/own-profiles/own-profiles.component';
 import { CompetitionsManagementComponent } from './features/competitions/competitions-management.component';
 import { MatchTrackingComponent } from './features/match-tracking/match-tracking.component';
 import { PaymentMethodsComponent } from './features/payment-methods/payment-methods.component';
 import { BettingComponent } from './features/betting/betting.component';
 import { BetNotification, BettingApiService } from './features/betting/betting-api.service';
 import { ProfilePhotoComponent } from './features/profile-photo/profile-photo.component';
+import { VenuesManagementComponent } from './features/venues/venues-management.component';
+import { TournamentVenuesManagementComponent } from './features/tournament-venues/tournament-venues-management.component';
+import { VenueLocalitiesManagementComponent } from './features/venue-localities/venue-localities-management.component';
 
-type Page = 'home'|'login'|'register'|'forgot'|'reset-password'|'verify-email'|'two-factor'|'security-settings'|'dashboard'|'sports'|'teams'|'tournaments'|'registrations'|'players'|'player-skills'|'player-sports-profile'|'profile'|'users'|'roles'|'permissions'|'role-permissions'|'competitions'|'tracking'|'payment-methods'|'betting';
+type Page = 'home'|'login'|'register'|'forgot'|'reset-password'|'verify-email'|'two-factor'|'security-settings'|'dashboard'|'sports'|'teams'|'tournaments'|'registrations'|'players'|'player-skills'|'player-sports-profile'|'profile'|'own-profiles'|'users'|'roles'|'permissions'|'role-permissions'|'competitions'|'tracking'|'payment-methods'|'betting'|'venues'|'tournament-venues'|'venue-localities';
 const PUBLIC_PAGES: Page[] = ['home','login','register','forgot','reset-password','verify-email','two-factor'];
-const ADMIN_PAGES: Page[] = ['users','roles','permissions','role-permissions'];
+const ADMIN_PAGES: Page[] = ['users','roles','permissions','role-permissions','venues','tournament-venues','venue-localities'];
+const ADMIN_SECURITY_PAGES: Page[] = ['users','roles','permissions','role-permissions'];
 const ADMIN_ROLE = 'administrador';
-@Component({ selector:'app-root', standalone:true, imports:[CommonModule, FormsModule, PermissionManagementComponent, RegistrationComponent, RolePermissionAssignmentComponent, SportsManagementComponent, TeamsManagementComponent, TournamentsManagementComponent, TournamentRegistrationsComponent, PlayersManagementComponent, PlayerSkillsManagementComponent, PlayerSportsProfileComponent, CompetitionsManagementComponent, MatchTrackingComponent, PaymentMethodsComponent, BettingComponent, ProfilePhotoComponent], templateUrl:'./app.component.html', styleUrl:'./app.component.css' })
+@Component({
+  selector:'app-root',
+  standalone:true,
+  imports:[
+    CommonModule, FormsModule, PermissionManagementComponent, RegistrationComponent,
+    RolePermissionAssignmentComponent, SportsManagementComponent, TeamsManagementComponent,
+    TournamentsManagementComponent, TournamentRegistrationsComponent, PlayersManagementComponent,
+    PlayerSkillsManagementComponent, PlayerSportsProfileComponent, OwnProfilesComponent,
+    CompetitionsManagementComponent, MatchTrackingComponent, PaymentMethodsComponent,
+    BettingComponent, ProfilePhotoComponent, VenuesManagementComponent,
+    TournamentVenuesManagementComponent, VenueLocalitiesManagementComponent,
+  ],
+  templateUrl:'./app.component.html',
+  styleUrl:'./app.component.css',
+})
 export class AppComponent implements OnInit, OnDestroy {
   private api = inject(ApiService);
   private bettingApi = inject(BettingApiService);
@@ -276,7 +295,7 @@ export class AppComponent implements OnInit, OnDestroy {
     this.mobileMenu=false;
     if(hadLocalSession) this.showToast('Tu sesión expiró. Inicia sesión nuevamente.');
   }
-  startSession(r:AuthResponse, message:string){
+  startSession(r:AuthResponse, message:string, destination:Page = 'dashboard'){
     localStorage.setItem(TOKEN_KEY, r.token);
     this.notificationsRequestId++;
     this.notificationsLoading=false;
@@ -285,10 +304,10 @@ export class AppComponent implements OnInit, OnDestroy {
     this.notificationsError='';
     this.loadNotifications();
     this.loadMyProfilePhoto();
-    this.nav('dashboard'); this.showToast(message);
+    this.nav(destination); this.showToast(message);
   }
   onRegistrationSuccess(response: AuthResponse): void {
-    this.startSession(response, 'Cuenta creada correctamente. ¡Bienvenido!');
+    this.startSession(response, 'Cuenta creada. Ya puedes completar tus perfiles.', 'own-profiles');
   }
   login(){
     if (this.authLoading) return;
@@ -482,7 +501,7 @@ export class AppComponent implements OnInit, OnDestroy {
       this.clearTwoFactor();
     }
     if(!PUBLIC_PAGES.includes(page) && !this.session){ this.page='login'; this.mobileMenu=false; this.showToast('Inicia sesión para continuar.'); return; }
-    if(ADMIN_PAGES.includes(page) && !this.isAdmin){ this.mobileMenu=false; this.showToast('Necesitas el rol Administrador para acceder a Seguridad.'); return; }
+    if(ADMIN_PAGES.includes(page) && !this.isAdmin){ this.mobileMenu=false; this.showToast('Necesitas el rol Administrador para acceder a las funciones de administración.'); return; }
     if(page===this.page && page==='role-permissions'){ this.mobileMenu=false; return; }
     if(this.page==='role-permissions' && this.rolePermissionAssignment
       && !this.rolePermissionAssignment.confirmAbandonPendingChanges()) return;
@@ -491,12 +510,13 @@ export class AppComponent implements OnInit, OnDestroy {
       this.recoveryMessage = ''; this.recoveryError = ''; this.resetComplete = false;
     }
     this.page=page; this.mobileMenu=false; this.toast=''; this.search='';
-    if(ADMIN_PAGES.includes(page)) this.loadAdminData();
+    if(ADMIN_SECURITY_PAGES.includes(page)) this.loadAdminData();
     if(page==='profile') this.loadMyProfile();
     if(page==='security-settings') void this.loadTwoFactorSettings();
   }
   openAdmin(){ this.nav('role-permissions'); }
   isAdminPage():boolean{ return ADMIN_PAGES.includes(this.page); }
+  isSecurityAdminPage():boolean{ return ADMIN_SECURITY_PAGES.includes(this.page); }
   showToast(message:string){this.toast=message;setTimeout(()=>{if(this.toast===message)this.toast='';},3500);}
 
   /* ======================= Carga de datos de seguridad ======================= */

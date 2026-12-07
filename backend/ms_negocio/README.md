@@ -107,3 +107,32 @@ Revisa el estado con `npm run migration:show` y valida las migraciones antes de
 ejecutarlas. El inventario actual, las dependencias y el procedimiento de
 despliegue están descritos en la
 [guía de migraciones](../../GUIA_MIGRACIONES_MODULOS.md).
+
+## Perfiles propios
+
+`User` en `ms_security` es la identidad común. En `ms_negocio`, `Hincha` y
+`Player` son especializaciones independientes y pueden coexistir para la misma
+cuenta. El vínculo lógico es `User.id = user_id`, con un máximo de una fila por
+usuario en cada tabla y sin claves foráneas entre las bases. `Player.id` sigue
+siendo la clave del jugador para sus relaciones deportivas.
+
+| Método | Ruta | Operación |
+| --- | --- | --- |
+| `GET` | `/negocio/me/profiles` | Consulta los dos perfiles de la cuenta autenticada. |
+| `PUT` | `/negocio/me/profiles` | Crea los perfiles seleccionados que falten. |
+
+Envía el token Bearer en ambas solicitudes. Los cuerpos válidos de `PUT` son
+`{"hincha":true}`, `{"jugador":{"name":"Ana"}}` y
+`{"hincha":true,"jugador":{"name":"Ana"}}`. El objeto `jugador` acepta los
+campos de creación de `Player`, incluidos `identification` y `description`
+opcionales. NestJS obtiene el ID de la sesión validada por `ms_security`.
+
+Ambas rutas devuelven `hincha` como booleano y `jugador` con los datos del
+jugador o `null`. El `PUT` conserva los perfiles existentes aunque se omitan
+del cuerpo y devuelve la ficha ya vinculada en reintentos. Si se eligen ambos,
+las altas se realizan en la misma transacción. Una identificación de jugador
+que ya está en uso devuelve `409`. La vinculación de fichas históricas queda
+reservada para un flujo administrativo posterior.
+
+Habilita los dos permisos `OwnProfiles` para el rol `Usuario` con
+[`--seed-own-profile-permissions`](../../README.md#habilitar-el-autoservicio-de-perfiles).

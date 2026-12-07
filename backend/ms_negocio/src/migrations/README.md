@@ -1,7 +1,7 @@
 # Migraciones de `ms_negocio`
 
 Las migraciones de este servicio están escritas para TypeORM, usan timestamp y
-exponen `up(QueryRunner)` y `down(QueryRunner)`. Hay 26 migraciones en esta
+exponen `up(QueryRunner)` y `down(QueryRunner)`. Hay 30 migraciones en esta
 carpeta. TypeORM aplica las pendientes por orden cronológico y registra su
 estado en la tabla de historial.
 

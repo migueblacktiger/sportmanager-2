@@ -1,0 +1,46 @@
+:host{display:block;min-width:0}
+.tournament-venues-page{--border:#23374b;color:var(--text)}
+.tournament-venues-header{display:flex;align-items:center;justify-content:space-between;gap:24px;margin-bottom:22px}
+.tournament-venues-header h1{margin:9px 0 10px;font-size:clamp(25px,2.4vw,32px);letter-spacing:-.9px}
+.tournament-venues-header p{margin:0;color:#9cacc0;font-size:13px;line-height:1.7}
+.venue-refresh{min-height:42px;padding:10px 14px;border:1px solid #30475b;border-radius:7px;background:#102133;color:#cedae6;font-size:11px}
+.venue-refresh:hover:not(:disabled){background:#152c41;border-color:#47728a}
+.association-notice{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;padding:13px 16px;margin:0 0 18px;border:1px solid;border-radius:8px;line-height:1.7;font-size:12px}
+.association-notice.success{background:#0d2b23;color:#b4ecc7;border-color:#27784e}
+.association-notice.error{background:#28121d;color:#ffbcc5;border-color:#8b3039}
+.association-notice button{border:0;border-bottom:1px solid currentColor;background:transparent;color:inherit}
+.association-layout{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(290px,.85fr);gap:16px;align-items:start}
+.association-panel{min-width:0;overflow:hidden;border:1px solid var(--border);border-radius:12px;background:#0a1726}
+.panel-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:20px 21px;border-bottom:1px solid var(--border)}
+.detail-label{display:block;margin-bottom:7px;color:#8da8bc;font-size:9px;font-weight:600;letter-spacing:1.2px}
+.panel-heading h2{margin:0;font-size:16px}
+.count-chip{padding:5px 8px;border:1px solid #2b4257;border-radius:6px;color:#abc0d3;background:#102235;font-size:10px;white-space:nowrap}
+.association-controls{display:grid;grid-template-columns:1fr 1fr auto;align-items:end;gap:12px;padding:18px 21px}
+.association-controls label,.usage-select{display:grid;gap:8px;color:#bdcbda;font-size:11px;font-weight:600}
+.association-controls select,.usage-select select{width:100%;min-width:0;min-height:42px;padding:10px 12px;border:1px solid #30485d;border-radius:7px;background:#071321;color:#e5eef6;font-size:12px}
+.association-controls .btn{min-height:42px;padding:10px 13px}
+.association-hint{margin:0;padding:0 21px 14px;color:#92aabd;font-size:10px;line-height:1.6}
+.association-status{margin:0;padding:12px 21px;color:#a3c1d4;font-size:12px}
+.association-list{padding:0 14px 14px}
+.association-card{display:flex;align-items:center;gap:12px;padding:13px 8px;border-bottom:1px solid #1d3042}
+.association-icon{display:grid;place-items:center;width:37px;height:37px;flex-shrink:0;border-radius:9px;background:#103341;color:var(--cyan);font-size:18px}
+.association-copy{flex:1;min-width:0}
+.association-copy b,.association-copy small{display:block;overflow-wrap:anywhere}
+.association-copy b{font-size:12px;color:#edf4fb}
+.association-copy small{margin-top:5px;color:#8fa5ba;font-size:10px}
+.remove-association{padding:8px 11px;border:1px solid #58343f;border-radius:6px;background:#261a25;color:#e99ba8;font-size:10px;white-space:nowrap}
+.remove-association:hover:not(:disabled){border-color:#a34554;background:#351f2a}
+.association-empty{padding:28px 16px;text-align:center}
+.association-empty h3{margin:0 0 7px;font-size:13px}
+.association-empty p{margin:0;color:#8fa5ba;font-size:11px;line-height:1.6}
+.usage-select{margin:18px 20px}
+.usage-list{padding:0 18px 18px}
+.usage-list>article{display:flex;align-items:center;gap:12px;padding:12px 4px;border-bottom:1px solid #1d3042}
+.usage-list>article>span{display:grid;place-items:center;width:34px;height:34px;border-radius:8px;background:#17372b;color:var(--green);font-size:17px}
+.usage-list>article b,.usage-list>article small{display:block}
+.usage-list>article b{font-size:11px}
+.usage-list>article small{margin-top:4px;color:#8199b0;font-size:9px}
+.association-empty.compact{padding:20px 10px}
+.tournament-venues-page button:disabled,.tournament-venues-page select:disabled{cursor:not-allowed;opacity:.55}
+@media(max-width:900px){.association-layout{grid-template-columns:1fr}.association-controls{grid-template-columns:1fr 1fr}.association-controls .btn{grid-column:1/-1;justify-self:start}}
+@media(max-width:600px){.tournament-venues-header{align-items:flex-start;flex-direction:column}.tournament-venues-header>.venue-refresh{width:100%}.association-controls{grid-template-columns:1fr;padding:16px}.association-controls .btn{grid-column:auto;width:100%}.panel-heading{padding:17px}.association-list,.usage-list{padding-inline:10px}.venue-usage-panel .usage-select{margin-inline:16px}.association-notice{font-size:11px}}

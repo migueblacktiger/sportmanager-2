@@ -21,7 +21,7 @@ import com.uc.ms_security.repository.RoleRepository;
 import com.uc.ms_security.service.AuthService;
 
 class BusinessPermissionsInitializerTest {
-    private static final int CURRENT_CATALOG_SIZE = 124;
+    private static final int CURRENT_CATALOG_SIZE = 133;
     private static final Map<String, String> EXPECTED = Map.ofEntries(
             Map.entry("POST /negocio/sports", "Sport"),
             Map.entry("GET /negocio/sports", "Sport"),
@@ -99,7 +99,16 @@ class BusinessPermissionsInitializerTest {
             Map.entry("GET /negocio/fans/{fanId}/bet-notifications", "BetNotification"),
             Map.entry("PATCH /negocio/fans/{fanId}/bet-notifications/{id}/read", "BetNotification"),
             Map.entry("GET /negocio/matches/{matchId}/bets/settlements", "BetSettlement"),
-            Map.entry("POST /negocio/matches/{matchId}/bets/settlement", "BetSettlement")
+            Map.entry("POST /negocio/matches/{matchId}/bets/settlement", "BetSettlement"),
+            Map.entry("POST /negocio/tournaments/{tournamentId}/venues", "TournamentVenue"),
+            Map.entry("GET /negocio/tournaments/{tournamentId}/venues", "TournamentVenue"),
+            Map.entry("GET /negocio/venues/{venueId}/tournaments", "TournamentVenue"),
+            Map.entry("DELETE /negocio/tournaments/{tournamentId}/venues/{venueId}", "TournamentVenue"),
+            Map.entry("POST /negocio/venues/{venueId}/localities", "VenueLocality"),
+            Map.entry("GET /negocio/venues/{venueId}/localities", "VenueLocality"),
+            Map.entry("GET /negocio/venues/{venueId}/localities/{localityId}", "VenueLocality"),
+            Map.entry("PATCH /negocio/venues/{venueId}/localities/{localityId}", "VenueLocality"),
+            Map.entry("DELETE /negocio/venues/{venueId}/localities/{localityId}", "VenueLocality")
     );
 
     private PermissionRepository permissionRepository;
@@ -166,6 +175,24 @@ class BusinessPermissionsInitializerTest {
         assertEquals("Tournament", permissions.get("GET /negocio/tournaments/{id}").getModel());
         assertEquals("Tournament", permissions.get("PATCH /negocio/tournaments/{id}").getModel());
         assertEquals("Tournament", permissions.get("DELETE /negocio/tournaments/{id}").getModel());
+        assertEquals("TournamentVenue", permissions.get(
+                "POST /negocio/tournaments/{tournamentId}/venues").getModel());
+        assertEquals("TournamentVenue", permissions.get(
+                "GET /negocio/tournaments/{tournamentId}/venues").getModel());
+        assertEquals("TournamentVenue", permissions.get(
+                "GET /negocio/venues/{venueId}/tournaments").getModel());
+        assertEquals("TournamentVenue", permissions.get(
+                "DELETE /negocio/tournaments/{tournamentId}/venues/{venueId}").getModel());
+        assertEquals("VenueLocality", permissions.get(
+                "POST /negocio/venues/{venueId}/localities").getModel());
+        assertEquals("VenueLocality", permissions.get(
+                "GET /negocio/venues/{venueId}/localities").getModel());
+        assertEquals("VenueLocality", permissions.get(
+                "GET /negocio/venues/{venueId}/localities/{localityId}").getModel());
+        assertEquals("VenueLocality", permissions.get(
+                "PATCH /negocio/venues/{venueId}/localities/{localityId}").getModel());
+        assertEquals("VenueLocality", permissions.get(
+                "DELETE /negocio/venues/{venueId}/localities/{localityId}").getModel());
         assertEquals("TournamentPhase", permissions.get(
                 "POST /negocio/tournaments/{tournamentId}/phases").getModel());
         assertEquals("TournamentPhase", permissions.get(
@@ -319,6 +346,37 @@ class BusinessPermissionsInitializerTest {
 
     private void seed() {
         initializer.run(new DefaultApplicationArguments("--seed-business-permissions"));
+    }
+
+    @Test
+    void ownProfileSeedGrantsOnlyGetAndPutToUsuarioAndPreservesRevocation() {
+        Role user = role(81L, AuthService.DEFAULT_ROLE);
+        when(roleRepository.findByNameIgnoreCaseForUpdate(AuthService.DEFAULT_ROLE)).thenReturn(Optional.of(user));
+        var arguments = new DefaultApplicationArguments("--seed-own-profile-permissions");
+
+        initializer.run(arguments);
+        var expected = Map.of("GET /negocio/me/profiles", "OwnProfiles", "PUT /negocio/me/profiles", "OwnProfiles");
+        assertEquals(expected, permissionModels(expected));
+        assertEquals(2, permissions.size());
+        assertEquals(2, assignments.size());
+        String revoked = pair(user.getId(), permissions.get("GET /negocio/me/profiles").getId());
+        String retained = pair(user.getId(), permissions.get("PUT /negocio/me/profiles").getId());
+        assertTrue(assignments.containsKey(revoked));
+        assertTrue(assignments.containsKey(retained));
+
+        assignments.remove(revoked);
+        initializer.run(arguments);
+        assertEquals(2, permissions.size());
+        assertEquals(1, assignments.size());
+        assertTrue(assignments.containsKey(retained));
+        verify(roleRepository, never()).findByNameIgnoreCaseForUpdate(AuthService.ADMIN_ROLE);
+    }
+
+    @Test
+    void ownProfileSeedRejectsAFlagWithValue() {
+        assertThrows(IllegalArgumentException.class,
+                () -> initializer.run(new DefaultApplicationArguments("--seed-own-profile-permissions=false")));
+        verifyNoInteractions(permissionRepository, roleRepository, rolePermissionRepository);
     }
 
     private Map<String, String> permissionModels(Map<String, String> expected) {

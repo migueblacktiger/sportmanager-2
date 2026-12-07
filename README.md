@@ -21,13 +21,30 @@ Al iniciar se crean únicamente los permisos faltantes del catálogo y los roles
 otorgan permisos automáticamente a ningún rol. Cada usuario registrado
 públicamente recibe el rol `Usuario`.
 
-### Preparar permisos de negocio (HU-GD-01 a HU-GD-05 y HU-GC-09 a HU-GC-11)
+### Habilitar el autoservicio de perfiles
 
-El catalogo versionado de `BusinessPermissionsInitializer` contiene 119 permisos:
+Con `ms_security` actualizado, arranca el servicio una vez con la bandera
+`--seed-own-profile-permissions`. En PowerShell, desde `backend/ms_security`:
+
+```powershell
+.\mvnw.cmd spring-boot:run "-Dspring-boot.run.arguments=--seed-own-profile-permissions"
+```
+
+En Linux/macOS usa `./mvnw` con el mismo argumento. El inicializador registra
+`GET` y `PUT /negocio/me/profiles` con el modelo `OwnProfiles` y concede cada
+permiso nuevo al rol base `Usuario`. Si un permiso ya existe, respeta su
+asignación actual aunque esté revocada. Para conceder un permiso preexistente
+o restaurar uno revocado intencionalmente, asígnalo al rol `Usuario` mediante
+la gestión administrativa de permisos.
+
+### Preparar permisos administrativos de negocio
+
+El catálogo de `BusinessPermissionsInitializer` contiene 133 permisos:
 los 23 de `Sport`, `Team`, `TeamSport`, `Player` y `PlayerTeam`, mas las rutas de
 torneos, fases, grupos, equipos de grupo, partidos, resultados, anotaciones,
-escenarios, resumen de torneo, inscripciones de equipos, seguimiento de partidos,
-metodos de pago, apuestas y liquidaciones. Usa las rutas
+escenarios, localidades, asignaciones de escenarios a torneos, resumen de torneo,
+inscripciones de equipos, seguimiento de partidos, metodos de pago, apuestas y
+liquidaciones. Usa las rutas
 `/negocio` reales de NestJS y `PATCH` para las actualizaciones.
 Para registrarlos y agregarlos al Administrador, inicia **ms_security** una vez
 con la opcion explicita:
@@ -53,7 +70,7 @@ el rol durante la asignacion para serializar ejecuciones concurrentes.
 Puedes repetir el comando sin duplicar registros. Tras completar la preparacion,
 arranca normalmente sin la bandera: los arranques habituales no restauran
 concesiones revocadas. Ejecutar de nuevo la bandera vuelve a conceder cualquier
-permiso faltante de este conjunto de 119 al Administrador. No asigna los permisos
+permiso faltante de este conjunto de 133 al Administrador. No asigna los permisos
 administrativos `/api/...`; estos siguen gestionandose explicitamente.
 
 Este paso no sustituye las migraciones de `ms_negocio` ni crea usuarios. Solo
@@ -68,7 +85,7 @@ Los permisos de `Player` son POST y GET `/negocio/players`, y GET, PATCH y DELET
 instalacion existente, utiliza los endpoints administrativos de permisos y
 asociaciones. No ejecutes este inicializador completo si necesitas conservar
 revocaciones de otros permisos de negocio: la bandera restaura cualquier
-asociacion faltante de los 119 permisos del catalogo.
+asociacion faltante de los 133 permisos del catalogo.
 
 Los cuatro permisos de `PlayerTeam` son:
 

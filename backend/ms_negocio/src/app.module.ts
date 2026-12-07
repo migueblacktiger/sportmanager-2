@@ -12,6 +12,7 @@ import { TeamSportsModule } from './modules/team-sports/team-sports.module';
 import { TournamentsModule } from './modules/tournaments/tournaments.module';
 import { TournamentRegistrationsModule } from './modules/tournament-registrations/tournament-registrations.module';
 import { PlayersModule } from './modules/players/players.module';
+import { OwnProfilesModule } from './modules/own-profiles/own-profiles.module';
 import { PlayerSkillsModule } from './modules/player-skills/player-skills.module';
 import { PlayerTeamsModule } from './modules/player-teams/player-teams.module';
 import { TournamentPhasesModule } from './modules/tournament-phases/tournament-phases.module';
@@ -28,6 +29,7 @@ import { MatchTrackingModule } from './modules/match-tracking/match-tracking.mod
 import { PaymentMethodsModule } from './modules/payment-methods/payment-methods.module';
 import { BetsModule } from './modules/bets/bets.module';
 import { BetSettlementsModule } from './modules/bet-settlements/bet-settlements.module';
+import { TournamentVenuesModule } from './modules/tournament-venues/tournament-venues.module';
 
 @Module({
   imports: [
@@ -41,6 +43,7 @@ import { BetSettlementsModule } from './modules/bet-settlements/bet-settlements.
     TournamentsModule,
     TournamentRegistrationsModule,
     PlayersModule,
+    OwnProfilesModule,
     PlayerSkillsModule,
     PlayerTeamsModule,
     TournamentPhasesModule,
@@ -57,6 +60,7 @@ import { BetSettlementsModule } from './modules/bet-settlements/bet-settlements.
     PaymentMethodsModule,
     BetsModule,
     BetSettlementsModule,
+    TournamentVenuesModule,
   ],
   controllers: [AppController],
   providers: [AppService],

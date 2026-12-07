@@ -1,8 +1,8 @@
 # Guía de migraciones para los módulos deportivos
 
 Esta guía prepara la base de datos de `ms_negocio` para gestión de competencias,
-seguimiento de partidos, métodos de pago y apuestas deportivas. No ejecuta
-migraciones ni modifica datos.
+escenarios, perfiles propios, seguimiento de partidos, métodos de pago y
+apuestas deportivas. No ejecuta migraciones ni modifica datos.
 
 ## Alcance y requisitos
 
@@ -24,7 +24,8 @@ orden cronológico del inventario de abajo.
 
 | Módulo | Dependencias y migraciones principales |
 |---|---|
-| Gestión de competencias | Deportes, equipos, torneos, jugadores, inscripciones, fases, grupos y partidos; también escenarios, detalles del partido, asistencias, resultados, anotaciones y audiencias. Corresponde a la cadena base hasta `1796342400000-CreateMatchAudiences`. |
+| Gestión de competencias | Deportes, equipos, torneos, jugadores, inscripciones, fases, grupos y partidos; también escenarios, detalles del partido, asistencias, resultados, anotaciones, audiencias, localidades y asignación de escenarios a torneos. La base llega hasta `1796342400000-CreateMatchAudiences`; las extensiones son `1796428800000-AddVenueHierarchy`, `1796515200000-CreateTournamentVenues` y `1796601600000-CreateVenueLocalities`. |
+| Perfiles propios | `1796428800000-CreateUserProfileLinks` crea la tabla `hinchas` y vincula opcionalmente un `Player` con un usuario. Los identificadores de usuarios pertenecen a `ms_security`; no hay claves foráneas entre bases. |
 | Seguimiento deportivo | La cadena base de competencias, contratos de jugadores (`CreatePlayerTeams`) y partidos; además `1796428800000-CreateMatchTracking` y `1796860800000-CreateMatchTrackingRosterAndBalls`. |
 | Métodos de pago | `1796515200000-CreatePaymentMethods`. Los identificadores de aficionados pertenecen a `ms_security`; no hay una clave foránea entre ambas bases. |
 | Apuestas deportivas | Partidos y métodos de pago; `1796601600000-CreateMatchBetting` y `1796688000000-CreateBets`. |
@@ -59,13 +60,21 @@ inventario que debe quedar registrado como ejecutado:
 17. `1796169600000-CreateMatchResults`
 18. `1796256000000-CreateMatchAnnotations`
 19. `1796342400000-CreateMatchAudiences`
-20. `1796428800000-CreateMatchTracking`
-21. `1796515200000-CreatePaymentMethods`
-22. `1796601600000-CreateMatchBetting`
-23. `1796688000000-CreateBets`
-24. `1796774400000-CreateBetSettlements`
-25. `1796860800000-CreateMatchTrackingRosterAndBalls`
-26. `1796947200000-CreateBetNotifications`
+20. `1796428800000-AddVenueHierarchy`
+21. `1796428800000-CreateMatchTracking`
+22. `1796428800000-CreateUserProfileLinks`
+23. `1796515200000-CreatePaymentMethods`
+24. `1796515200000-CreateTournamentVenues`
+25. `1796601600000-CreateMatchBetting`
+26. `1796601600000-CreateVenueLocalities`
+27. `1796688000000-CreateBets`
+28. `1796774400000-CreateBetSettlements`
+29. `1796860800000-CreateMatchTrackingRosterAndBalls`
+30. `1796947200000-CreateBetNotifications`
+
+Algunas migraciones comparten timestamp. TypeORM ordena por timestamp y no
+define un orden funcional entre esas migraciones empatadas; cada grupo empatado
+es independiente y no tiene claves foráneas entre sus miembros.
 
 ## Procedimiento de ejecución con PowerShell
 
@@ -93,7 +102,7 @@ inventario que debe quedar registrado como ejecutado:
    npm run migration:show
    ```
 
-5. Confirme que las 26 migraciones figuran ejecutadas, que el proceso terminó
+5. Confirme que las 30 migraciones figuran ejecutadas, que el proceso terminó
    sin errores y que el servicio de negocio puede iniciar. En una instalación
    nueva, la base de datos debe existir antes de ejecutar el comando.
 
@@ -154,14 +163,16 @@ aplicación manual. Esas tablas no sustituyen ni crean las tablas deportivas.
 Después de migrar y asignar permisos, use una cuenta válida y compruebe en
 desarrollo o staging:
 
-1. Crear/consultar un torneo, registrar equipos, crear fases y grupos, y
-   programar un partido.
-2. Registrar el resultado y una anotación; verificar que el marcador refleje la
+1. Crear un escenario, asociarlo a un torneo y crear una localidad; luego crear
+   fases, grupos y un partido.
+2. Completar los perfiles propios de una cuenta y verificar que el jugador y el
+   perfil de hincha se consulten para el usuario autenticado.
+3. Registrar el resultado y una anotación; verificar que el marcador refleje la
    anotación.
-3. Pasar el partido a `in_progress`, preparar convocatoria y balón, iniciar el
+4. Pasar el partido a `in_progress`, preparar convocatoria y balón, iniciar el
    seguimiento y comprobar que se consultan posiciones. La hora programada por
    sí sola no cambia el estado del partido.
-4. Registrar un método de pago del aficionado y habilitar apuestas para un
+5. Registrar un método de pago del aficionado y habilitar apuestas para un
    partido; comprobar las consultas de apuestas, liquidaciones y notificaciones
    con los roles correspondientes.
 

@@ -19,7 +19,8 @@ public class PermissionValidationController {
     public PermissionValidationResponseDTO validate(
             @RequestAttribute(RequestUserContext.USER_ID_ATTRIBUTE) Long authenticatedUserId,
             @Valid @RequestBody PermissionValidationRequestDTO request) {
-        return new PermissionValidationResponseDTO(permissionAuthorizationService.hasPermission(
-                authenticatedUserId, request.getMethod(), request.getUrl()));
+        boolean allowed = permissionAuthorizationService.hasPermission(
+                authenticatedUserId, request.getMethod(), request.getUrl());
+        return new PermissionValidationResponseDTO(allowed, allowed ? authenticatedUserId.toString() : null);
     }
 }

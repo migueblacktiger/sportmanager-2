@@ -25,6 +25,11 @@ import lombok.RequiredArgsConstructor;
 public class BusinessPermissionsInitializer implements ApplicationRunner {
 
     private static final String OPTION = "seed-business-permissions";
+    private static final String OWN_PROFILES_OPTION = "seed-own-profile-permissions";
+    private static final List<Definition> OWN_PROFILE_PERMISSIONS = List.of(
+            new Definition("OwnProfiles", "/negocio/me/profiles", "GET"),
+            new Definition("OwnProfiles", "/negocio/me/profiles", "PUT")
+    );
     private static final List<Definition> CATALOG = List.of(
             new Definition("Sport", "/negocio/sports", "POST"),
             new Definition("Sport", "/negocio/sports", "GET"),
@@ -97,6 +102,15 @@ public class BusinessPermissionsInitializer implements ApplicationRunner {
             new Definition("Venue", "/negocio/venues/{id}", "GET"),
             new Definition("Venue", "/negocio/venues/{id}", "PATCH"),
             new Definition("Venue", "/negocio/venues/{id}", "DELETE"),
+            new Definition("TournamentVenue", "/negocio/tournaments/{tournamentId}/venues", "POST"),
+            new Definition("TournamentVenue", "/negocio/tournaments/{tournamentId}/venues", "GET"),
+            new Definition("TournamentVenue", "/negocio/venues/{venueId}/tournaments", "GET"),
+            new Definition("TournamentVenue", "/negocio/tournaments/{tournamentId}/venues/{venueId}", "DELETE"),
+            new Definition("VenueLocality", "/negocio/venues/{venueId}/localities", "POST"),
+            new Definition("VenueLocality", "/negocio/venues/{venueId}/localities", "GET"),
+            new Definition("VenueLocality", "/negocio/venues/{venueId}/localities/{localityId}", "GET"),
+            new Definition("VenueLocality", "/negocio/venues/{venueId}/localities/{localityId}", "PATCH"),
+            new Definition("VenueLocality", "/negocio/venues/{venueId}/localities/{localityId}", "DELETE"),
             new Definition("FinalPhase", "/negocio/tournaments/{tournamentId}/final-phases", "POST"),
             new Definition("FinalPhase", "/negocio/tournaments/{tournamentId}/final-phases", "GET"),
             new Definition("FinalPhase", "/negocio/tournaments/{tournamentId}/final-phases/{id}", "GET"),
@@ -159,13 +173,14 @@ public class BusinessPermissionsInitializer implements ApplicationRunner {
     @Override
     @Transactional
     public void run(ApplicationArguments args) {
+        if (args.containsOption(OWN_PROFILES_OPTION)) {
+            validateFlag(args, OWN_PROFILES_OPTION);
+            seedOwnProfilePermissions();
+        }
         if (!args.containsOption(OPTION)) {
             return;
         }
-        List<String> values = args.getOptionValues(OPTION);
-        if (values != null && !values.isEmpty()) {
-            throw new IllegalArgumentException("Usa --seed-business-permissions sin valor");
-        }
+        validateFlag(args, OPTION);
         // DataInitializer (order 1) prepares the base roles. Lock this stable role
         // to serialize concurrent runs, never assume its numeric ID or create users.
         Role administrator = roleRepository.findByNameIgnoreCaseForUpdate(AuthService.ADMIN_ROLE)
@@ -174,21 +189,46 @@ public class BusinessPermissionsInitializer implements ApplicationRunner {
 
         for (Definition definition : CATALOG) {
             Permission permission = permissionRepository.findByUrlAndMethod(definition.url(), definition.method())
-                    .orElseGet(() -> {
-                        Permission missing = new Permission();
-                        missing.setModel(definition.model());
-                        missing.setUrl(definition.url());
-                        missing.setMethod(definition.method());
-                        return permissionRepository.save(missing);
-                    });
+                    .orElseGet(() -> createPermission(definition));
             if (!rolePermissionRepository.existsByRoleIdAndPermissionId(
                     administrator.getId(), permission.getId())) {
-                RolePermission assignment = new RolePermission();
-                assignment.setRole(administrator);
-                assignment.setPermission(permission);
-                rolePermissionRepository.save(assignment);
+                grant(administrator, permission);
             }
         }
+    }
+
+    private void seedOwnProfilePermissions() {
+        Role user = roleRepository.findByNameIgnoreCaseForUpdate(AuthService.DEFAULT_ROLE)
+                .orElseThrow(() -> new IllegalStateException(
+                        "No existe el rol base Usuario; revisa la inicializacion de seguridad"));
+        for (Definition definition : OWN_PROFILE_PERMISSIONS) {
+            // Grant only when introducing the permission. Existing permissions may have been revoked.
+            if (permissionRepository.findByUrlAndMethod(definition.url(), definition.method()).isEmpty()) {
+                grant(user, createPermission(definition));
+            }
+        }
+    }
+
+    private static void validateFlag(ApplicationArguments args, String option) {
+        List<String> values = args.getOptionValues(option);
+        if (values != null && !values.isEmpty()) {
+            throw new IllegalArgumentException("Usa --" + option + " sin valor");
+        }
+    }
+
+    private Permission createPermission(Definition definition) {
+        Permission permission = new Permission();
+        permission.setModel(definition.model());
+        permission.setUrl(definition.url());
+        permission.setMethod(definition.method());
+        return permissionRepository.save(permission);
+    }
+
+    private void grant(Role role, Permission permission) {
+        RolePermission assignment = new RolePermission();
+        assignment.setRole(role);
+        assignment.setPermission(permission);
+        rolePermissionRepository.save(assignment);
     }
 
     private record Definition(String model, String url, String method) {
