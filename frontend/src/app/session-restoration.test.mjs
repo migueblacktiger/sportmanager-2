@@ -44,13 +44,28 @@ try {
   test('restoration calls /auth/me and moves a valid session to the dashboard', () => {
     storage.set(key, 'synthetic-test-token');
     let requested = false;
-    const component = componentWith({ me: () => ({ subscribe: observer => {
-      requested = true;
-      observer.next({ token: 'synthetic-test-token', expiration: '2099-01-01',
-        user: { id: 1, name: 'Test', email: 'test@example.invalid' }, roles: [], permissions: [] });
-    }}) });
+    let photoRequested = false;
+    const notificationRequests = [];
+    const component = componentWith({
+      me: () => ({ subscribe: observer => {
+        requested = true;
+        observer.next({ token: 'synthetic-test-token', expiration: '2099-01-01',
+          user: { id: 1, name: 'Test', email: 'test@example.invalid' }, roles: [], permissions: [] });
+      }}),
+      getMyProfilePhoto: () => {
+        photoRequested = true;
+        return of(new Blob());
+      },
+    });
+    component.notificationsRequestId = 0;
+    component.bettingApi = { notifications: userId => {
+      notificationRequests.push(userId);
+      return of([]);
+    } };
     component.restoreSession();
     assert.equal(requested, true);
+    assert.equal(photoRequested, true);
+    assert.deepEqual(notificationRequests, [1]);
     assert.equal(component.session.user.id, 1);
     assert.equal(component.page, 'dashboard');
   });

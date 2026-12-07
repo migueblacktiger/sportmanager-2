@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, DestroyRef, OnInit, inject } from '@angular/core';
+import { Component, DestroyRef, EventEmitter, OnInit, Output, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators, type AbstractControl } from '@angular/forms';
 import { finalize } from 'rxjs';
@@ -15,6 +15,8 @@ export class OwnProfilesComponent implements OnInit {
   private readonly api = inject(OwnProfilesApiService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly fb = inject(FormBuilder).nonNullable;
+
+  @Output() hinchaConfirmed = new EventEmitter<void>();
 
   readonly form = this.fb.group({
     hincha: false,
@@ -44,7 +46,7 @@ export class OwnProfilesComponent implements OnInit {
     this.loading = true;
     this.error = '';
     this.api.get().pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.loading = false)).subscribe({
-      next: profiles => this.profiles = profiles,
+      next: profiles => this.acceptProfiles(profiles),
       error: error => this.error = this.api.errorMessage(error),
     });
   }
@@ -69,12 +71,17 @@ export class OwnProfilesComponent implements OnInit {
     this.saving = true;
     this.api.complete(body).pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.saving = false)).subscribe({
       next: profiles => {
-        this.profiles = profiles;
+        this.acceptProfiles(profiles);
         this.form.reset();
         this.success = body.hincha && body.jugador ? 'Completaste tus perfiles de Hincha y Jugador.'
           : body.hincha ? 'Completaste tu perfil de Hincha.' : 'Completaste tu perfil de Jugador.';
       },
       error: error => this.error = this.api.errorMessage(error),
     });
+  }
+
+  private acceptProfiles(profiles: OwnProfiles): void {
+    this.profiles = profiles;
+    if (profiles.hincha) this.hinchaConfirmed.emit();
   }
 }

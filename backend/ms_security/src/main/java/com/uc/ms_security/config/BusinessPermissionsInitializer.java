@@ -26,10 +26,19 @@ public class BusinessPermissionsInitializer implements ApplicationRunner {
 
     private static final String OPTION = "seed-business-permissions";
     private static final String OWN_PROFILES_OPTION = "seed-own-profile-permissions";
+    private static final String TEAM_FOLLOWS_OPTION = "seed-team-follow-permissions";
     private static final List<Definition> OWN_PROFILE_PERMISSIONS = List.of(
             new Definition("OwnProfiles", "/negocio/me/profiles", "GET"),
             new Definition("OwnProfiles", "/negocio/me/profiles", "PUT")
     );
+    private static final List<Definition> USER_TEAM_FOLLOW_PERMISSIONS = List.of(
+            new Definition("HinchaTeamFollow", "/negocio/me/team-follows/available-teams", "GET"),
+            new Definition("HinchaTeamFollow", "/negocio/me/team-follows", "GET"),
+            new Definition("HinchaTeamFollow", "/negocio/me/team-follows/{teamId}", "PUT"),
+            new Definition("HinchaTeamFollow", "/negocio/me/team-follows/{teamId}", "DELETE")
+    );
+    private static final Definition ADMIN_TEAM_FOLLOW_PERMISSION =
+            new Definition("HinchaTeamFollow", "/negocio/teams/{teamId}/followers", "GET");
     private static final List<Definition> CATALOG = List.of(
             new Definition("Sport", "/negocio/sports", "POST"),
             new Definition("Sport", "/negocio/sports", "GET"),
@@ -177,6 +186,10 @@ public class BusinessPermissionsInitializer implements ApplicationRunner {
             validateFlag(args, OWN_PROFILES_OPTION);
             seedOwnProfilePermissions();
         }
+        if (args.containsOption(TEAM_FOLLOWS_OPTION)) {
+            validateFlag(args, TEAM_FOLLOWS_OPTION);
+            seedTeamFollowPermissions();
+        }
         if (!args.containsOption(OPTION)) {
             return;
         }
@@ -202,10 +215,28 @@ public class BusinessPermissionsInitializer implements ApplicationRunner {
                 .orElseThrow(() -> new IllegalStateException(
                         "No existe el rol base Usuario; revisa la inicializacion de seguridad"));
         for (Definition definition : OWN_PROFILE_PERMISSIONS) {
-            // Grant only when introducing the permission. Existing permissions may have been revoked.
-            if (permissionRepository.findByUrlAndMethod(definition.url(), definition.method()).isEmpty()) {
-                grant(user, createPermission(definition));
-            }
+            grantNewPermission(user, definition);
+        }
+    }
+
+    private void seedTeamFollowPermissions() {
+        Role user = roleRepository.findByNameIgnoreCaseForUpdate(AuthService.DEFAULT_ROLE)
+                .orElseThrow(() -> new IllegalStateException(
+                        "No existe el rol base Usuario; revisa la inicializacion de seguridad"));
+        Role administrator = roleRepository.findByNameIgnoreCaseForUpdate(AuthService.ADMIN_ROLE)
+                .orElseThrow(() -> new IllegalStateException(
+                        "No existe el rol base Administrador; revisa la inicializacion de seguridad"));
+
+        for (Definition definition : USER_TEAM_FOLLOW_PERMISSIONS) {
+            grantNewPermission(user, definition);
+        }
+        grantNewPermission(administrator, ADMIN_TEAM_FOLLOW_PERMISSION);
+    }
+
+    private void grantNewPermission(Role role, Definition definition) {
+        // Grant only when introducing the permission. Existing permissions may have been revoked.
+        if (permissionRepository.findByUrlAndMethod(definition.url(), definition.method()).isEmpty()) {
+            grant(role, createPermission(definition));
         }
     }
 

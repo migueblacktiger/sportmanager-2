@@ -7,6 +7,7 @@ import static org.mockito.Mockito.*;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -376,6 +377,67 @@ class BusinessPermissionsInitializerTest {
     void ownProfileSeedRejectsAFlagWithValue() {
         assertThrows(IllegalArgumentException.class,
                 () -> initializer.run(new DefaultApplicationArguments("--seed-own-profile-permissions=false")));
+        verifyNoInteractions(permissionRepository, roleRepository, rolePermissionRepository);
+    }
+
+    @Test
+    void teamFollowSeedRegistersOnlyItsFivePermissionsWithTheExpectedRoles() {
+        Role user = role(81L, AuthService.DEFAULT_ROLE);
+        when(roleRepository.findByNameIgnoreCaseForUpdate(AuthService.DEFAULT_ROLE)).thenReturn(Optional.of(user));
+        Set<String> userRoutes = Set.of(
+                "GET /negocio/me/team-follows/available-teams",
+                "GET /negocio/me/team-follows",
+                "PUT /negocio/me/team-follows/{teamId}",
+                "DELETE /negocio/me/team-follows/{teamId}");
+        String adminRoute = "GET /negocio/teams/{teamId}/followers";
+
+        var arguments = new DefaultApplicationArguments("--seed-team-follow-permissions");
+        initializer.run(arguments);
+        assertEquals(5, permissions.size());
+        assertEquals(5, assignments.size());
+        userRoutes.forEach(route -> {
+            var permission = permissions.get(route);
+            assertEquals("HinchaTeamFollow", permission.getModel());
+            assertTrue(assignments.containsKey(pair(user.getId(), permission.getId())));
+        });
+        var adminPermission = permissions.get(adminRoute);
+        assertEquals("HinchaTeamFollow", adminPermission.getModel());
+        assertTrue(assignments.containsKey(pair(administrator.getId(), adminPermission.getId())));
+        assertFalse(assignments.containsKey(pair(user.getId(), adminPermission.getId())));
+
+        clearInvocations(permissionRepository, rolePermissionRepository);
+        initializer.run(arguments);
+        assertEquals(5, permissions.size());
+        assertEquals(5, assignments.size());
+        verify(permissionRepository, never()).save(any(Permission.class));
+        verifyNoInteractions(rolePermissionRepository);
+    }
+
+    @Test
+    void teamFollowSeedKeepsRevocationsAndExistingAssignments() {
+        Role user = role(81L, AuthService.DEFAULT_ROLE);
+        when(roleRepository.findByNameIgnoreCaseForUpdate(AuthService.DEFAULT_ROLE)).thenReturn(Optional.of(user));
+        var own = existing("GET /negocio/me/team-follows", "ExistingModel");
+        var admin = existing("GET /negocio/teams/{teamId}/followers", "HinchaTeamFollow");
+        var adminTeams = existing("DELETE /negocio/teams/{id}", "Team");
+        var existingGrant = grant(administrator, adminTeams);
+
+        initializer.run(new DefaultApplicationArguments("--seed-team-follow-permissions"));
+
+        assertEquals(6, permissions.size());
+        assertEquals(4, assignments.size());
+        assertFalse(assignments.containsKey(pair(user.getId(), own.getId())));
+        assertFalse(assignments.containsKey(pair(administrator.getId(), admin.getId())));
+        assertFalse(assignments.containsKey(pair(user.getId(), adminTeams.getId())));
+        assertSame(own, permissions.get("GET /negocio/me/team-follows"));
+        assertSame(admin, permissions.get("GET /negocio/teams/{teamId}/followers"));
+        assertSame(existingGrant, assignments.get(pair(administrator.getId(), adminTeams.getId())));
+    }
+
+    @Test
+    void teamFollowSeedRejectsAFlagWithValue() {
+        assertThrows(IllegalArgumentException.class,
+                () -> initializer.run(new DefaultApplicationArguments("--seed-team-follow-permissions=false")));
         verifyNoInteractions(permissionRepository, roleRepository, rolePermissionRepository);
     }
 

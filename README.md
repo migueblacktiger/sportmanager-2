@@ -37,6 +37,26 @@ asignación actual aunque esté revocada. Para conceder un permiso preexistente
 o restaurar uno revocado intencionalmente, asígnalo al rol `Usuario` mediante
 la gestión administrativa de permisos.
 
+### Habilitar los permisos de equipos seguidos (HU-GE-05)
+
+Configura `ms_security` con la base de seguridad habitual y arráncalo una vez
+con esta bandera desde `backend/ms_security` en PowerShell:
+
+```powershell
+.\mvnw.cmd spring-boot:run "-Dspring-boot.run.arguments=--seed-team-follow-permissions"
+```
+
+En Linux/macOS usa `./mvnw` con el mismo argumento. La bandera añade cinco
+permisos `HinchaTeamFollow`. `Usuario` recibe `GET /negocio/me/team-follows/available-teams`,
+`GET /negocio/me/team-follows` y `PUT` y `DELETE /negocio/me/team-follows/{teamId}`.
+`Administrador` recibe `GET /negocio/teams/{teamId}/followers`.
+
+Los permisos que ya existen conservan sus asignaciones, incluidas las revocaciones.
+Si un permiso preexistente debe habilitarse, asígnalo explícitamente desde la gestión
+administrativa. Usa esta bandera por separado de `--seed-business-permissions`.
+La activación solo prepara permisos en Spring. Para utilizar las rutas también debe
+estar disponible la tabla `hincha_team_follows` en `ms_negocio`.
+
 ### Preparar permisos administrativos de negocio
 
 El catálogo de `BusinessPermissionsInitializer` contiene 133 permisos:

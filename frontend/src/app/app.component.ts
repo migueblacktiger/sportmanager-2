@@ -20,6 +20,9 @@ import { PlayersManagementComponent } from './features/players/players-managemen
 import { PlayerSkillsManagementComponent } from './features/player-skills/player-skills-management.component';
 import { PlayerSportsProfileComponent } from './features/player-profile/player-sports-profile.component';
 import { OwnProfilesComponent } from './features/own-profiles/own-profiles.component';
+import { HinchaAccessDirective } from './features/hincha-team-follows/hincha-access.directive';
+import { TeamFollowsComponent } from './features/hincha-team-follows/team-follows.component';
+import { TeamFollowersComponent } from './features/hincha-team-follows/team-followers.component';
 import { CompetitionsManagementComponent } from './features/competitions/competitions-management.component';
 import { MatchTrackingComponent } from './features/match-tracking/match-tracking.component';
 import { PaymentMethodsComponent } from './features/payment-methods/payment-methods.component';
@@ -30,9 +33,9 @@ import { VenuesManagementComponent } from './features/venues/venues-management.c
 import { TournamentVenuesManagementComponent } from './features/tournament-venues/tournament-venues-management.component';
 import { VenueLocalitiesManagementComponent } from './features/venue-localities/venue-localities-management.component';
 
-type Page = 'home'|'login'|'register'|'forgot'|'reset-password'|'verify-email'|'two-factor'|'security-settings'|'dashboard'|'sports'|'teams'|'tournaments'|'registrations'|'players'|'player-skills'|'player-sports-profile'|'profile'|'own-profiles'|'users'|'roles'|'permissions'|'role-permissions'|'competitions'|'tracking'|'payment-methods'|'betting'|'venues'|'tournament-venues'|'venue-localities';
+type Page = 'home'|'login'|'register'|'forgot'|'reset-password'|'verify-email'|'two-factor'|'security-settings'|'dashboard'|'sports'|'teams'|'tournaments'|'registrations'|'players'|'player-skills'|'player-sports-profile'|'profile'|'own-profiles'|'team-follows'|'team-followers'|'users'|'roles'|'permissions'|'role-permissions'|'competitions'|'tracking'|'payment-methods'|'betting'|'venues'|'tournament-venues'|'venue-localities';
 const PUBLIC_PAGES: Page[] = ['home','login','register','forgot','reset-password','verify-email','two-factor'];
-const ADMIN_PAGES: Page[] = ['users','roles','permissions','role-permissions','venues','tournament-venues','venue-localities'];
+const ADMIN_PAGES: Page[] = ['users','roles','permissions','role-permissions','venues','tournament-venues','venue-localities','team-followers'];
 const ADMIN_SECURITY_PAGES: Page[] = ['users','roles','permissions','role-permissions'];
 const ADMIN_ROLE = 'administrador';
 @Component({
@@ -43,6 +46,7 @@ const ADMIN_ROLE = 'administrador';
     RolePermissionAssignmentComponent, SportsManagementComponent, TeamsManagementComponent,
     TournamentsManagementComponent, TournamentRegistrationsComponent, PlayersManagementComponent,
     PlayerSkillsManagementComponent, PlayerSportsProfileComponent, OwnProfilesComponent,
+    HinchaAccessDirective, TeamFollowsComponent, TeamFollowersComponent,
     CompetitionsManagementComponent, MatchTrackingComponent, PaymentMethodsComponent,
     BettingComponent, ProfilePhotoComponent, VenuesManagementComponent,
     TournamentVenuesManagementComponent, VenueLocalitiesManagementComponent,
@@ -249,6 +253,9 @@ export class AppComponent implements OnInit, OnDestroy {
 
   /* ======================= Sesión ======================= */
   get isAdmin(){ return !!this.session?.roles.some(r=>r.name.toLowerCase()===ADMIN_ROLE); }
+  @ViewChild(HinchaAccessDirective, { static: true }) private hinchaAccess?: HinchaAccessDirective;
+  get canFollowTeams(): boolean { return this.hinchaAccess?.hasHincha(this.session?.token ?? null) ?? false; }
+  confirmHinchaForTeamFollows(): void { if (this.session) this.hinchaAccess?.confirm(this.session.token); }
   get adminMode(){ return this.isAdmin; }
   get displayName(){ return this.session?.user.name ?? 'Invitado'; }
   get firstName(){ return (this.session?.user.name ?? '').trim().split(/\s+/)[0] ?? ''; }
@@ -501,6 +508,7 @@ export class AppComponent implements OnInit, OnDestroy {
       this.clearTwoFactor();
     }
     if(!PUBLIC_PAGES.includes(page) && !this.session){ this.page='login'; this.mobileMenu=false; this.showToast('Inicia sesión para continuar.'); return; }
+    if(page==='team-follows' && !this.canFollowTeams){ this.mobileMenu=false; this.showToast('Completa tu perfil de Hincha para seguir equipos.'); return; }
     if(ADMIN_PAGES.includes(page) && !this.isAdmin){ this.mobileMenu=false; this.showToast('Necesitas el rol Administrador para acceder a las funciones de administración.'); return; }
     if(page===this.page && page==='role-permissions'){ this.mobileMenu=false; return; }
     if(this.page==='role-permissions' && this.rolePermissionAssignment
