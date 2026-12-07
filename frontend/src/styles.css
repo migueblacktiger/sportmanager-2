@@ -200,3 +200,4 @@
 .competition-subnav button{background:transparent;border:0;border-radius:6px;color:#91a8bd;text-align:left;padding:8px 9px;font-size:10px;cursor:pointer}
 .competition-subnav button:hover{background:#102a22;color:#62ec70}
 .nav-chevron{margin-left:auto;color:#8da5b9}
+.avatar img{width:100%;height:100%;object-fit:cover;border-radius:50%}

@@ -37,7 +37,7 @@ describe('FanDirectoryClient', () => {
 
   it('resolves distinct contacts from the existing security user endpoint with the caller token', async () => {
     const request = jest.spyOn(axios, 'get')
-      .mockResolvedValueOnce(response({ id: 12, name: 'Ana', email: ' ana@example.com ' }))
+      .mockResolvedValueOnce(response({ user: { id: 12, name: 'Ana', email: ' ana@example.com ' } }))
       .mockRejectedValueOnce({ isAxiosError: true, response: { status: 404 } });
 
     await expect(client.findContacts([12, 12, 14], 'Bearer abc')).resolves.toEqual([
@@ -45,14 +45,32 @@ describe('FanDirectoryClient', () => {
     ]);
     expect(request).toHaveBeenCalledTimes(2);
     expect(request).toHaveBeenCalledWith(
-      'http://localhost:8181/api/users/12',
+      'http://localhost:8181/api/auth/me',
       expect.objectContaining({
         headers: { Authorization: 'Bearer abc' },
         timeout: 5000,
         maxRedirects: 0,
       }),
     );
+    expect(request).toHaveBeenCalledWith(
+      'http://localhost:8181/api/users/14',
+      expect.objectContaining({ headers: { Authorization: 'Bearer abc' } }),
+    );
     expect(client.isConfigured()).toBe(true);
+  });
+
+  it('uses the self identity endpoint for the caller without requiring user-directory access', async () => {
+    const request = jest.spyOn(axios, 'get')
+      .mockResolvedValueOnce(response({ user: { id: 12, name: 'Ana', email: 'ana@example.com' } }));
+
+    await expect(client.findContacts([12], 'Bearer abc')).resolves.toEqual([
+      { id: 12, name: 'Ana', email: 'ana@example.com' },
+    ]);
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(request).toHaveBeenCalledWith(
+      'http://localhost:8181/api/auth/me',
+      expect.objectContaining({ headers: { Authorization: 'Bearer abc' } }),
+    );
   });
 
   it('rejects invalid directory paths instead of sending requests to an unexpected endpoint', async () => {

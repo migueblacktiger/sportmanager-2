@@ -47,9 +47,13 @@ export class FanDirectoryClient {
     const securityUrl = this.securityUrl;
     if (!path || !securityUrl) throw new Error('El directorio de aficionados no esta configurado');
     const uniqueIds = [...new Set(userIds)];
-    const contacts: FanContact[] = [];
-    for (let index = 0; index < uniqueIds.length; index += REQUEST_BATCH_SIZE) {
-      const batch = uniqueIds.slice(index, index + REQUEST_BATCH_SIZE);
+    const currentUser = authorization
+      ? await this.findCurrentUser(securityUrl, authorization)
+      : null;
+    const contacts = currentUser && uniqueIds.includes(currentUser.id) ? [currentUser] : [];
+    const lookupIds = uniqueIds.filter(userId => userId !== currentUser?.id);
+    for (let index = 0; index < lookupIds.length; index += REQUEST_BATCH_SIZE) {
+      const batch = lookupIds.slice(index, index + REQUEST_BATCH_SIZE);
       const results = await Promise.all(batch.map(async userId => {
         try {
           const response = await axios.get<unknown>(
@@ -69,6 +73,20 @@ export class FanDirectoryClient {
       contacts.push(...results.filter((contact): contact is FanContact => contact !== null));
     }
     return contacts;
+  }
+
+  private async findCurrentUser(securityUrl: string, authorization: string): Promise<FanContact | null> {
+    const response = await axios.get<unknown>(`${securityUrl}/api/auth/me`, {
+      headers: { Authorization: authorization },
+      timeout: this.config.getOrThrow<number>('SECURITY_TIMEOUT_MS'),
+      maxRedirects: 0,
+    });
+    if (response.status !== 200 || typeof response.data !== 'object' || response.data === null) return null;
+    const user = (response.data as Record<string, unknown>).user;
+    if (typeof user !== 'object' || user === null) return null;
+    const id = Number((user as Record<string, unknown>).id);
+    if (!Number.isSafeInteger(id) || id < 1) return null;
+    return this.parse(user, id);
   }
 
   private parse(data: unknown, expectedId: number): FanContact | null {

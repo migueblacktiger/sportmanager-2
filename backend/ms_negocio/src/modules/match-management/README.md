@@ -64,8 +64,9 @@ participacion en partidos anteriores (`scheduled_at` anterior, no cancelados) de
 equipos. Un fallo de correo nunca deshace el partido: el resultado va en `notification`
 (`recipients, sent, failed, skipped, reason?`). Cada correo se envia una sola vez por direccion.
 
-Los aficionados se registran en ms_security y su correo se resuelve por usuario con el mismo Bearer de
-la solicitud. `FAN_DIRECTORY_PATH` usa `/api/users` por defecto. El envio requiere `MS_SECURITY` y
+Los aficionados se registran en ms_security y su correo se resuelve con el mismo Bearer de
+la solicitud. Si el destinatario es el usuario autenticado, se usa `/api/auth/me`; para los demas se consulta
+el directorio configurado. `FAN_DIRECTORY_PATH` usa `/api/users` por defecto. El envio requiere `MS_SECURITY` y
 `MAIL_SERVICE_URL`; si falta alguna, el resultado indica `skipped: true`:
 
 | Variable | Uso |
@@ -76,9 +77,9 @@ la solicitud. `FAN_DIRECTORY_PATH` usa `/api/users` por defecto. El envio requie
 
 Contratos:
 
-- `GET ${MS_SECURITY}${FAN_DIRECTORY_PATH}/{userId}` con el mismo `Authorization`; usa el endpoint
-  existente `GET /api/users/{id}` de ms_security. Las consultas se limitan a lotes de 10; usuarios
-  eliminados (404) se omiten.
+- `GET ${MS_SECURITY}/api/auth/me` con el mismo `Authorization` para obtener los datos del usuario autenticado.
+- `GET ${MS_SECURITY}${FAN_DIRECTORY_PATH}/{userId}` para otros destinatarios; usa el endpoint existente
+  `GET /api/users/{id}` de ms_security. Las consultas se limitan a lotes de 10; usuarios eliminados (404) se omiten.
 - `POST ${MAIL_SERVICE_URL}` con `{ "to", "subject", "text", "html" }`; cualquier 2xx es envio correcto.
 
 ## Persistencia

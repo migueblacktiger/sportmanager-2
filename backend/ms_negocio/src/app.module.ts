@@ -24,6 +24,10 @@ import { MatchManagementModule } from './modules/match-management/match-manageme
 import { MatchResultsModule } from './modules/match-results/match-results.module';
 import { MatchAudiencesModule } from './modules/match-audiences/match-audiences.module';
 import { TournamentOverviewModule } from './modules/tournament-overview/tournament-overview.module';
+import { MatchTrackingModule } from './modules/match-tracking/match-tracking.module';
+import { PaymentMethodsModule } from './modules/payment-methods/payment-methods.module';
+import { BetsModule } from './modules/bets/bets.module';
+import { BetSettlementsModule } from './modules/bet-settlements/bet-settlements.module';
 
 @Module({
   imports: [
@@ -49,6 +53,10 @@ import { TournamentOverviewModule } from './modules/tournament-overview/tourname
     MatchResultsModule,
     MatchAudiencesModule,
     TournamentOverviewModule,
+    MatchTrackingModule,
+    PaymentMethodsModule,
+    BetsModule,
+    BetSettlementsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

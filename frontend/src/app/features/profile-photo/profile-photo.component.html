@@ -1,0 +1,24 @@
+<section class="panel profile-photo-panel" aria-labelledby="profile-photo-title">
+  <div class="photo-preview" aria-hidden="true">
+    <img *ngIf="displayUrl; else photoPlaceholder" [src]="displayUrl" alt="">
+    <ng-template #photoPlaceholder><span>◉</span></ng-template>
+  </div>
+  <div class="photo-details">
+    <h2 id="profile-photo-title">Foto de perfil</h2>
+    <p>Sube una imagen JPEG o PNG de hasta 5 MB.</p>
+    <p class="photo-notice error" *ngIf="error" role="alert">{{error}}</p>
+    <p class="photo-notice success" *ngIf="message" role="status">{{message}}</p>
+    <div class="photo-actions">
+      <label class="btn btn-outline photo-select" [class.disabled]="busy">
+        {{photoUrl ? 'Cambiar foto' : 'Seleccionar foto'}}
+        <input type="file" accept="image/jpeg,image/png" [disabled]="busy" (change)="selectPhoto($event)">
+      </label>
+      <button class="btn btn-primary" type="button" *ngIf="selectedPhoto" [disabled]="busy" (click)="savePhoto()">
+        {{busy ? 'Guardando…' : 'Guardar foto'}}
+      </button>
+      <button class="btn btn-outline photo-delete" type="button" *ngIf="photoUrl" [disabled]="busy" (click)="deletePhoto()">
+        Eliminar foto
+      </button>
+    </div>
+  </div>
+</section>

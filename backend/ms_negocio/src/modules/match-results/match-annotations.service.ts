@@ -47,9 +47,12 @@ export class MatchAnnotationsService {
       this.ensureScoring(matchId, detail?.status ?? DEFAULT_MATCH_STATUS);
       if (!await unitOfWork.findPlayerForShare(dto.playerId)) throw new MatchResultsPlayerNotFoundError(dto.playerId);
       const teamId = await this.resolveTeam(unitOfWork, match, dto.playerId, dto.teamId ?? undefined);
-      return (await unitOfWork.saveAnnotation(
-        this.mapper.toAnnotationEntity(matchId, teamId, dto, new Date()),
-      )).id;
+      const now = new Date();
+      const annotation = await unitOfWork.saveAnnotation(
+        this.mapper.toAnnotationEntity(matchId, teamId, dto, now),
+      );
+      await this.applyScoreDeltas(unitOfWork, match, [{ teamId, points: dto.points ?? 1 }], now);
+      return annotation.id;
     });
 
     const { match, annotation } = await this.load(matchId, id);
@@ -108,6 +111,8 @@ export class MatchAnnotationsService {
       if (!annotation || annotation.matchId !== matchId) throw new MatchResultsAnnotationNotFoundError(id, matchId);
       this.ensureScoring(matchId, detail?.status ?? DEFAULT_MATCH_STATUS);
 
+      const previousTeamId = annotation.teamId;
+      const previousPoints = annotation.points;
       const requestedTeamId = dto.teamId ?? undefined;
       const playerChanged = dto.playerId != null && dto.playerId !== annotation.playerId;
       const teamChanged = requestedTeamId !== undefined && requestedTeamId !== annotation.teamId;
@@ -124,6 +129,12 @@ export class MatchAnnotationsService {
       if (dto.points != null) annotation.points = dto.points;
       if (dto.description !== undefined) annotation.description = dto.description;
       await unitOfWork.saveAnnotation(annotation);
+      if (previousTeamId !== annotation.teamId || previousPoints !== annotation.points) {
+        await this.applyScoreDeltas(unitOfWork, match, [
+          { teamId: previousTeamId, points: -previousPoints },
+          { teamId: annotation.teamId, points: annotation.points },
+        ], new Date());
+      }
     });
 
     const { match, annotation } = await this.load(matchId, id);
@@ -137,9 +148,10 @@ export class MatchAnnotationsService {
     validateId(id);
     await this.requireTournament(tournamentId);
     await this.repository.transaction(async unitOfWork => {
-      await unitOfWork.lockMatch(tournamentId, matchId);
+      const { match } = await unitOfWork.lockMatch(tournamentId, matchId);
       const annotation = await unitOfWork.findAnnotationForUpdate(id);
       if (!annotation || annotation.matchId !== matchId) throw new MatchResultsAnnotationNotFoundError(id, matchId);
+      await this.applyScoreDeltas(unitOfWork, match, [{ teamId: annotation.teamId, points: -annotation.points }], new Date());
       if (!await unitOfWork.deleteAnnotation(id)) throw new MatchResultsAnnotationNotFoundError(id, matchId);
     });
     return { message: `Anotacion #${id} eliminada correctamente; el jugador y el partido se conservaron` };
@@ -177,6 +189,22 @@ export class MatchAnnotationsService {
 
   private ensureScoring(matchId: number, status: MatchStatus): void {
     if (!SCORING_STATUSES.includes(status)) throw new MatchResultsNotAllowedError(matchId, status, 'annotations');
+  }
+
+  private async applyScoreDeltas(
+    unitOfWork: MatchResultsUnitOfWork,
+    match: Match,
+    deltas: Array<{ teamId: number; points: number }>,
+    now: Date,
+  ): Promise<void> {
+    const result = await unitOfWork.findResultForUpdate(match.id)
+      ?? this.mapper.toResultEntity(match.id, 0, 0, now);
+    for (const { teamId, points } of deltas) {
+      if (teamId === match.homeTeamId) result.homeScore = Math.max(0, result.homeScore + points);
+      else if (teamId === match.awayTeamId) result.awayScore = Math.max(0, result.awayScore + points);
+    }
+    result.updatedAt = now;
+    await unitOfWork.saveResult(result);
   }
 
   private async load(matchId: number, id: number): Promise<{ match: Match; annotation: MatchAnnotation }> {

@@ -111,6 +111,17 @@ export class ApiService {
   saveMyProfile(body: { phone: string; birthDate: string }): Observable<ProfileDto> {
     return this.http.put<ProfileDto>(`${API_URL}/users/me/profile`, body);
   }
+  getMyProfilePhoto(): Observable<Blob> {
+    return this.http.get(`${API_URL}/users/me/photo`, { responseType: 'blob' });
+  }
+  saveMyProfilePhoto(photo: File): Observable<void> {
+    const body = new FormData();
+    body.append('photo', photo);
+    return this.http.put<void>(`${API_URL}/users/me/photo`, body);
+  }
+  deleteMyProfilePhoto(): Observable<void> {
+    return this.http.delete<void>(`${API_URL}/users/me/photo`);
+  }
 
   /* Roles */
   getRoles(): Observable<RoleDto[]> { return this.http.get<RoleDto[]>(`${API_URL}/roles`); }

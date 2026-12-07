@@ -125,7 +125,9 @@ public class PermissionAuthorizationInterceptor implements HandlerInterceptor {
     private static boolean isOwnUserOperation(String path, String method) {
         return ("GET".equalsIgnoreCase(method) && "/api/users/me/detail".equals(path))
                 || ("PUT".equalsIgnoreCase(method) && "/api/users/me".equals(path))
-                || ("PUT".equalsIgnoreCase(method) && "/api/users/me/profile".equals(path));
+                || ("PUT".equalsIgnoreCase(method) && "/api/users/me/profile".equals(path))
+                || (Set.of("GET", "PUT", "DELETE").contains(method.toUpperCase())
+                    && "/api/users/me/photo".equals(path));
     }
 
     private static boolean isDisabledSessionMutation(String path, String method) {

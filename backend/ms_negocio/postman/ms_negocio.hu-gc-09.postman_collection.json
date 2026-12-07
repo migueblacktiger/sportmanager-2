@@ -1,0 +1,249 @@
+{
+  "info": {
+    "name": "ms_negocio - HU-GC-09 Seguimiento deportivo",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3001"
+    },
+    {
+      "key": "token",
+      "value": ""
+    },
+    {
+      "key": "tournamentId",
+      "value": "1"
+    },
+    {
+      "key": "matchId",
+      "value": "1"
+    }
+  ],
+  "item": [
+    {
+      "name": "Iniciar seguimiento (pelota)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/negocio/tournaments/{{tournamentId}}/matches/{{matchId}}/tracking",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "negocio",
+            "tournaments",
+            "{{tournamentId}}",
+            "matches",
+            "{{matchId}}",
+            "tracking"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"ballName\": \"Pelota oficial\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Pizarra (campo, jugadores, pelota)",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/negocio/tournaments/{{tournamentId}}/matches/{{matchId}}/tracking",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "negocio",
+            "tournaments",
+            "{{tournamentId}}",
+            "matches",
+            "{{matchId}}",
+            "tracking"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Registrar posiciones",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/negocio/tournaments/{{tournamentId}}/matches/{{matchId}}/tracking/positions",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "negocio",
+            "tournaments",
+            "{{tournamentId}}",
+            "matches",
+            "{{matchId}}",
+            "tracking",
+            "positions"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"positions\": [\n    {\n      \"subject\": \"player\",\n      \"playerId\": 1,\n      \"x\": 25.5,\n      \"y\": 40\n    },\n    {\n      \"subject\": \"ball\",\n      \"x\": 50,\n      \"y\": 50\n    }\n  ]\n}"
+        }
+      }
+    },
+    {
+      "name": "Historial de posiciones",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/negocio/tournaments/{{tournamentId}}/matches/{{matchId}}/tracking/positions?afterId=0&limit=200",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "negocio",
+            "tournaments",
+            "{{tournamentId}}",
+            "matches",
+            "{{matchId}}",
+            "tracking",
+            "positions"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Historial solo pelota",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/negocio/tournaments/{{tournamentId}}/matches/{{matchId}}/tracking/positions?subject=ball",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "negocio",
+            "tournaments",
+            "{{tournamentId}}",
+            "matches",
+            "{{matchId}}",
+            "tracking",
+            "positions"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Flujo SSE (stream)",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/negocio/tournaments/{{tournamentId}}/matches/{{matchId}}/tracking/stream",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "negocio",
+            "tournaments",
+            "{{tournamentId}}",
+            "matches",
+            "{{matchId}}",
+            "tracking",
+            "stream"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Finalizar seguimiento",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/negocio/tournaments/{{tournamentId}}/matches/{{matchId}}/tracking/finish",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "negocio",
+            "tournaments",
+            "{{tournamentId}}",
+            "matches",
+            "{{matchId}}",
+            "tracking",
+            "finish"
+          ]
+        }
+      }
+    }
+  ]
+}

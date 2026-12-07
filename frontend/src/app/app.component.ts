@@ -1,4 +1,4 @@
-import { Component, DestroyRef, HostListener, OnInit, ViewChild, inject } from '@angular/core';
+import { Component, DestroyRef, HostListener, OnDestroy, OnInit, ViewChild, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -20,14 +20,20 @@ import { PlayersManagementComponent } from './features/players/players-managemen
 import { PlayerSkillsManagementComponent } from './features/player-skills/player-skills-management.component';
 import { PlayerSportsProfileComponent } from './features/player-profile/player-sports-profile.component';
 import { CompetitionsManagementComponent } from './features/competitions/competitions-management.component';
+import { MatchTrackingComponent } from './features/match-tracking/match-tracking.component';
+import { PaymentMethodsComponent } from './features/payment-methods/payment-methods.component';
+import { BettingComponent } from './features/betting/betting.component';
+import { BetNotification, BettingApiService } from './features/betting/betting-api.service';
+import { ProfilePhotoComponent } from './features/profile-photo/profile-photo.component';
 
-type Page = 'home'|'login'|'register'|'forgot'|'reset-password'|'verify-email'|'two-factor'|'security-settings'|'dashboard'|'sports'|'teams'|'tournaments'|'registrations'|'players'|'player-skills'|'player-sports-profile'|'profile'|'users'|'roles'|'permissions'|'role-permissions'|'competitions';
+type Page = 'home'|'login'|'register'|'forgot'|'reset-password'|'verify-email'|'two-factor'|'security-settings'|'dashboard'|'sports'|'teams'|'tournaments'|'registrations'|'players'|'player-skills'|'player-sports-profile'|'profile'|'users'|'roles'|'permissions'|'role-permissions'|'competitions'|'tracking'|'payment-methods'|'betting';
 const PUBLIC_PAGES: Page[] = ['home','login','register','forgot','reset-password','verify-email','two-factor'];
 const ADMIN_PAGES: Page[] = ['users','roles','permissions','role-permissions'];
 const ADMIN_ROLE = 'administrador';
-@Component({ selector:'app-root', standalone:true, imports:[CommonModule, FormsModule, PermissionManagementComponent, RegistrationComponent, RolePermissionAssignmentComponent, SportsManagementComponent, TeamsManagementComponent, TournamentsManagementComponent, TournamentRegistrationsComponent, PlayersManagementComponent, PlayerSkillsManagementComponent, PlayerSportsProfileComponent, CompetitionsManagementComponent], templateUrl:'./app.component.html' })
-export class AppComponent implements OnInit {
+@Component({ selector:'app-root', standalone:true, imports:[CommonModule, FormsModule, PermissionManagementComponent, RegistrationComponent, RolePermissionAssignmentComponent, SportsManagementComponent, TeamsManagementComponent, TournamentsManagementComponent, TournamentRegistrationsComponent, PlayersManagementComponent, PlayerSkillsManagementComponent, PlayerSportsProfileComponent, CompetitionsManagementComponent, MatchTrackingComponent, PaymentMethodsComponent, BettingComponent, ProfilePhotoComponent], templateUrl:'./app.component.html', styleUrl:'./app.component.css' })
+export class AppComponent implements OnInit, OnDestroy {
   private api = inject(ApiService);
+  private bettingApi = inject(BettingApiService);
   private authSessionState = inject(AuthSessionState);
   private firebaseAuth = inject(FirebaseAuthService);
   private destroyRef = inject(DestroyRef);
@@ -38,6 +44,11 @@ export class AppComponent implements OnInit {
   page: Page = 'home';
   mobileMenu = false;
   profileMenuOpen = false;
+  notificationsOpen = false;
+  notificationsLoading = false;
+  notificationsError = '';
+  notifications: BetNotification[] = [];
+  private notificationsRequestId = 0;
   competitionMenuOpen = false;
   competitionSection: 'phases'|'groups'|'finals'|'matches'|'results'|'overview' = 'phases';
   openCompetitionSection(section: 'phases'|'groups'|'finals'|'matches'|'results'|'overview'){ this.competitionSection=section; this.competitionMenuOpen=true; this.nav('competitions'); }
@@ -46,6 +57,8 @@ export class AppComponent implements OnInit {
 
   /* ---------- Sesión ---------- */
   session: AuthResponse | null = null;
+  myPhotoUrl: string | null = null;
+  private profilePhotoRequest?: Subscription;
   loginEmail=''; loginPassword='';
   authLoading = false;
   verificationEmail = '';
@@ -102,8 +115,61 @@ export class AppComponent implements OnInit {
     this.authSessionState.invalidated$
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(()=>this.handleSessionExpired());
+    interval(30000)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(()=>this.loadNotifications());
     // An old session must not interrupt a public recovery link with an expiry redirect.
     if (this.page !== 'reset-password') this.restoreSession();
+  }
+
+  ngOnDestroy(){
+    this.clearMyProfilePhoto();
+  }
+
+  get unreadNotificationCount(){ return this.notifications.filter(notification=>!notification.readAt).length; }
+
+  loadNotifications(){
+    if(!this.session || this.notificationsLoading) return;
+    const userId=this.session.user.id;
+    const requestId=++this.notificationsRequestId;
+    this.notificationsLoading=true;
+    this.bettingApi.notifications(userId).subscribe({
+      next:notifications=>{
+        if(requestId!==this.notificationsRequestId || this.session?.user.id!==userId) return;
+        this.notifications=notifications ?? [];
+        this.notificationsError='';
+        this.notificationsLoading=false;
+      },
+      error:error=>{
+        if(requestId!==this.notificationsRequestId || this.session?.user.id!==userId) return;
+        this.notificationsError=this.api.errorMessage(error);
+        this.notificationsLoading=false;
+      }
+    });
+  }
+
+  toggleNotifications(){
+    this.notificationsOpen=!this.notificationsOpen;
+    if(this.notificationsOpen) this.loadNotifications();
+  }
+
+  markNotificationRead(notification:BetNotification){
+    if(notification.readAt || !this.session) return;
+    const userId=this.session.user.id;
+    this.bettingApi.markNotificationRead(userId, notification.id).subscribe({
+      next:updated=>{
+        if(this.session?.user.id!==userId) return;
+        this.notifications=this.notifications.map(item=>item.id===updated.id ? updated : item);
+        this.notificationsError='';
+      },
+      error:error=>{ if(this.session?.user.id===userId) this.notificationsError=this.api.errorMessage(error); }
+    });
+  }
+
+  openNotification(notification:BetNotification){
+    this.markNotificationRead(notification);
+    this.notificationsOpen=false;
+    this.nav('betting');
   }
 
   private openPasswordResetLink(){
@@ -178,13 +244,13 @@ export class AppComponent implements OnInit {
   restoreSession(){
     if(!localStorage.getItem(TOKEN_KEY)) return;
     this.api.me().subscribe({
-      next:r=>{ this.session=r; if(this.page==='home') this.nav('dashboard'); },
+      next:r=>{ this.session=r; this.loadMyProfilePhoto(); this.loadNotifications(); if(this.page==='home') this.nav('dashboard'); },
       error:e=>{ if((e as HttpErrorResponse).status!==401) this.showToast(this.api.errorMessage(e)); }
     });
   }
   refreshSession(){
     this.api.me().subscribe({
-      next:r=>{ this.session=r; },
+      next:r=>{ this.session=r; this.loadNotifications(); },
       error:e=>{ if((e as HttpErrorResponse).status!==401) this.showToast(this.api.errorMessage(e)); }
     });
   }
@@ -193,6 +259,11 @@ export class AppComponent implements OnInit {
     if (!hadLocalSession) return;
     localStorage.removeItem(TOKEN_KEY);
     this.session=null;
+    this.notificationsRequestId++;
+    this.notificationsLoading=false;
+    this.notifications=[];
+    this.notificationsOpen=false;
+    this.clearMyProfilePhoto();
     this.apiUsers=[]; this.apiRoles=[]; this.apiPermissions=[]; this.allUserRoles=[]; this.allRolePerms=[];
     this.loginPassword='';
     this.profileForm.password='';
@@ -207,7 +278,13 @@ export class AppComponent implements OnInit {
   }
   startSession(r:AuthResponse, message:string){
     localStorage.setItem(TOKEN_KEY, r.token);
+    this.notificationsRequestId++;
+    this.notificationsLoading=false;
     this.session=r; this.loginPassword='';
+    this.notifications=[];
+    this.notificationsError='';
+    this.loadNotifications();
+    this.loadMyProfilePhoto();
     this.nav('dashboard'); this.showToast(message);
   }
   onRegistrationSuccess(response: AuthResponse): void {
@@ -382,7 +459,9 @@ export class AppComponent implements OnInit {
     });
     localStorage.removeItem(TOKEN_KEY);
     void this.firebaseAuth.signOut().catch(()=>undefined);
-    this.session=null; this.apiUsers=[]; this.apiRoles=[]; this.apiPermissions=[]; this.allUserRoles=[]; this.allRolePerms=[];
+    this.clearMyProfilePhoto();
+    this.notificationsRequestId++; this.notificationsLoading=false;
+    this.session=null; this.notifications=[]; this.notificationsOpen=false; this.notificationsError=''; this.apiUsers=[]; this.apiRoles=[]; this.apiPermissions=[]; this.allUserRoles=[]; this.allRolePerms=[];
     this.nav('home'); this.showToast('Sesión cerrada.');
   }
 
@@ -390,6 +469,7 @@ export class AppComponent implements OnInit {
   @HostListener('document:click', ['$event'])
   closeProfileMenuOnOutsideClick(event: MouseEvent){
     if(!(event.target instanceof Element) || !event.target.closest('.account-menu')) this.profileMenuOpen=false;
+    if(!(event.target instanceof Element) || !event.target.closest('.notification-menu')) this.notificationsOpen=false;
   }
 
   nav(page:Page){
@@ -565,6 +645,27 @@ export class AppComponent implements OnInit {
   }
 
   /* ======================= Perfil propio ======================= */
+  refreshMyProfilePhoto(){
+    this.loadMyProfilePhoto();
+  }
+  private loadMyProfilePhoto(){
+    this.profilePhotoRequest?.unsubscribe();
+    this.releaseMyProfilePhoto();
+    if(!this.session) return;
+    this.profilePhotoRequest=this.api.getMyProfilePhoto().subscribe({
+      next:photo=>{ if(photo.size) this.myPhotoUrl=URL.createObjectURL(photo); },
+      error:error=>{ if(error?.status!==404) this.showToast(this.api.errorMessage(error)); }
+    });
+  }
+  private clearMyProfilePhoto(){
+    this.profilePhotoRequest?.unsubscribe();
+    this.profilePhotoRequest=undefined;
+    this.releaseMyProfilePhoto();
+  }
+  private releaseMyProfilePhoto(){
+    if(this.myPhotoUrl) URL.revokeObjectURL(this.myPhotoUrl);
+    this.myPhotoUrl=null;
+  }
   loadMyProfile(){
     if(!this.session) return;
     const user=this.session.user;

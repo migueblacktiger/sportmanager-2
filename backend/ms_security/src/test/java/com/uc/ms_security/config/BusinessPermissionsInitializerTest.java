@@ -21,7 +21,7 @@ import com.uc.ms_security.repository.RoleRepository;
 import com.uc.ms_security.service.AuthService;
 
 class BusinessPermissionsInitializerTest {
-    private static final int CURRENT_CATALOG_SIZE = 90;
+    private static final int CURRENT_CATALOG_SIZE = 124;
     private static final Map<String, String> EXPECTED = Map.ofEntries(
             Map.entry("POST /negocio/sports", "Sport"),
             Map.entry("GET /negocio/sports", "Sport"),
@@ -60,12 +60,46 @@ class BusinessPermissionsInitializerTest {
             Map.entry("GET /negocio/tournaments/{id}", "Tournament"),
             Map.entry("PATCH /negocio/tournaments/{id}", "Tournament"),
             Map.entry("DELETE /negocio/tournaments/{id}", "Tournament"),
+            Map.entry("POST /negocio/tournaments/{tournamentId}/registrations", "TournamentRegistration"),
+            Map.entry("GET /negocio/tournaments/{tournamentId}/registrations", "TournamentRegistration"),
+            Map.entry("GET /negocio/teams/{teamId}/registrations", "TournamentRegistration"),
+            Map.entry("DELETE /negocio/tournaments/{tournamentId}/registrations/{teamId}", "TournamentRegistration"),
             Map.entry("POST /negocio/matches/{matchId}/audiences/tickets", "MatchAudience"),
             Map.entry("GET /negocio/matches/{matchId}/audiences/tickets", "MatchAudience"),
             Map.entry("DELETE /negocio/matches/{matchId}/audiences/tickets/{fanId}", "MatchAudience"),
             Map.entry("POST /negocio/matches/{matchId}/audiences/bets", "MatchAudience"),
             Map.entry("GET /negocio/matches/{matchId}/audiences/bets", "MatchAudience"),
-            Map.entry("DELETE /negocio/matches/{matchId}/audiences/bets/{fanId}", "MatchAudience")
+            Map.entry("DELETE /negocio/matches/{matchId}/audiences/bets/{fanId}", "MatchAudience"),
+            Map.entry("POST /negocio/tournaments/{tournamentId}/matches/{matchId}/tracking", "MatchTracking"),
+            Map.entry("GET /negocio/tournaments/{tournamentId}/matches/{matchId}/tracking", "MatchTracking"),
+            Map.entry("GET /negocio/tournaments/{tournamentId}/matches/{matchId}/tracking/eligible-players", "MatchTracking"),
+            Map.entry("PUT /negocio/tournaments/{tournamentId}/matches/{matchId}/tracking/participants", "MatchTracking"),
+            Map.entry("PUT /negocio/tournaments/{tournamentId}/matches/{matchId}/tracking/ball", "MatchTracking"),
+            Map.entry("POST /negocio/tournaments/{tournamentId}/matches/{matchId}/tracking/positions", "MatchTracking"),
+            Map.entry("GET /negocio/tournaments/{tournamentId}/matches/{matchId}/tracking/positions", "MatchTracking"),
+            Map.entry("GET /negocio/tournaments/{tournamentId}/matches/{matchId}/tracking/stream", "MatchTracking"),
+            Map.entry("PATCH /negocio/tournaments/{tournamentId}/matches/{matchId}/tracking/finish", "MatchTracking"),
+            Map.entry("POST /negocio/fans/{fanId}/payment-methods", "PaymentMethod"),
+            Map.entry("GET /negocio/fans/{fanId}/payment-methods", "PaymentMethod"),
+            Map.entry("GET /negocio/fans/{fanId}/payment-methods/{id}", "PaymentMethod"),
+            Map.entry("PATCH /negocio/fans/{fanId}/payment-methods/{id}", "PaymentMethod"),
+            Map.entry("DELETE /negocio/fans/{fanId}/payment-methods/{id}", "PaymentMethod"),
+            Map.entry("GET /negocio/betting/matches", "MatchBetting"),
+            Map.entry("POST /negocio/matches/{matchId}/betting", "MatchBetting"),
+            Map.entry("GET /negocio/matches/{matchId}/betting", "MatchBetting"),
+            Map.entry("PATCH /negocio/matches/{matchId}/betting", "MatchBetting"),
+            Map.entry("GET /negocio/matches/{matchId}/bets", "MatchBetting"),
+            Map.entry("POST /negocio/fans/{fanId}/bets", "Bet"),
+            Map.entry("GET /negocio/fans/{fanId}/bets", "Bet"),
+            Map.entry("GET /negocio/fans/{fanId}/bets/{id}", "Bet"),
+            Map.entry("PATCH /negocio/fans/{fanId}/bets/{id}", "Bet"),
+            Map.entry("GET /negocio/fans/{fanId}/bet-settlements", "BetSettlement"),
+            Map.entry("GET /negocio/fans/{fanId}/bets/{id}/settlement", "BetSettlement"),
+            Map.entry("PATCH /negocio/fans/{fanId}/bets/{id}/cancel", "BetSettlement"),
+            Map.entry("GET /negocio/fans/{fanId}/bet-notifications", "BetNotification"),
+            Map.entry("PATCH /negocio/fans/{fanId}/bet-notifications/{id}/read", "BetNotification"),
+            Map.entry("GET /negocio/matches/{matchId}/bets/settlements", "BetSettlement"),
+            Map.entry("POST /negocio/matches/{matchId}/bets/settlement", "BetSettlement")
     );
 
     private PermissionRepository permissionRepository;
