@@ -1,8 +1,12 @@
 import { INestApplication, ValidationPipe } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
+import axios from 'axios';
+import { WebSocket } from 'ws';
 import { MatchStatus } from '../match-management/dto/match-status';
 import { MatchTrackingEventsService } from './match-tracking-events.service';
 import { MatchTrackingController } from './match-tracking.controller';
+import { MatchTrackingSocketService } from './match-tracking-socket.service';
 import { MatchTrackingService } from './match-tracking.service';
 import { MatchTrackingMapper } from './mappers/match-tracking.mapper';
 import { MatchTrackingRepository } from './repositories/match-tracking.repository';
@@ -23,6 +27,7 @@ describe('match tracking over HTTP', () => {
   let ball: { id: number; identifier: string; name: string } | null;
   let assignment: Record<string, unknown> | null;
   let participants: Array<Record<string, unknown>>;
+  let permissionCheck: jest.SpyInstance;
 
   beforeAll(async () => {
     const unitOfWork = {
@@ -75,14 +80,28 @@ describe('match tracking over HTTP', () => {
     const moduleRef = await Test.createTestingModule({
       controllers: [MatchTrackingController],
       providers: [
-        MatchTrackingService, MatchTrackingMapper, MatchTrackingEventsService,
+        MatchTrackingService, MatchTrackingMapper, MatchTrackingEventsService, MatchTrackingSocketService,
+        {
+          provide: ConfigService,
+          useValue: {
+            getOrThrow: (key: string) => ({
+              MS_SECURITY: 'http://security',
+              SECURITY_TIMEOUT_MS: 1000,
+              CORS_ORIGINS: [],
+            })[key],
+          },
+        },
         { provide: MatchTrackingRepository, useValue: repository },
       ],
     }).compile();
     app = moduleRef.createNestApplication();
     app.setGlobalPrefix('negocio');
     app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
+    permissionCheck = jest.spyOn(axios, 'post').mockResolvedValue({
+      status: 200, data: { allowed: true, userId: '1' },
+    } as never);
     await app.listen(0, '127.0.0.1');
+    app.get(MatchTrackingSocketService).attach(app.getHttpServer());
     base = `${await app.getUrl()}/negocio/tournaments/1/matches/5/tracking`;
   });
 
@@ -94,7 +113,10 @@ describe('match tracking over HTTP', () => {
     participants = [];
   });
 
-  afterAll(() => app.close());
+  afterAll(async () => {
+    permissionCheck.mockRestore();
+    await app.close();
+  });
 
   const send = (path: string, method: string, body?: unknown) => fetch(`${base}${path}`, {
     method,
@@ -165,23 +187,40 @@ describe('match tracking over HTTP', () => {
     expect(other.status).toBe(404);
   });
 
-  it('streams position changes to a connected client', async () => {
+  it('streams authorized position changes to a WebSocket client', async () => {
     await prepareMatch();
     await send('', 'POST', {});
-    const controller = new AbortController();
-    const response = await fetch(`${base}/stream`, { signal: controller.signal });
-    expect(response.headers.get('content-type')).toContain('text/event-stream');
-    const reader = response.body!.getReader();
-    await send('/positions', 'POST', { positions: [{ subject: 'ball', x: 12.5, y: 33 }] });
-    const decoder = new TextDecoder();
-    let text = '';
-    while (!text.includes('"positions"')) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      text += decoder.decode(value);
+    const socket = new WebSocket(`${base.replace(/^http/, 'ws')}/stream`);
+    const ready = new Promise<void>((resolve, reject) => {
+      socket.on('open', () => socket.send(JSON.stringify({ type: 'authenticate', token: 'test-token' })));
+      socket.on('message', data => {
+        const event = JSON.parse(data.toString());
+        if (event.type === 'ready') resolve();
+        if (event.type === 'error') reject(new Error(event.message));
+      });
+      socket.on('error', reject);
+    });
+
+    try {
+      await ready;
+      const positionsEvent = new Promise<Record<string, unknown>>(resolve => {
+        socket.on('message', data => {
+          const event = JSON.parse(data.toString());
+          if (event.type === 'positions') resolve(event);
+        });
+      });
+      await send('/positions', 'POST', { positions: [{ subject: 'ball', x: 12.5, y: 33 }] });
+      const event = await positionsEvent;
+      expect(event.data).toMatchObject({
+        positions: [expect.objectContaining({ subject: 'ball', x: 12.5, y: 33 })],
+      });
+      expect(permissionCheck).toHaveBeenCalledWith(
+        'http://security/api/internal/security/permissions-validation',
+        { url: '/negocio/tournaments/1/matches/5/tracking/stream', method: 'GET' },
+        expect.objectContaining({ headers: { Authorization: 'Bearer test-token' } }),
+      );
+    } finally {
+      socket.close();
     }
-    controller.abort();
-    expect(text).toContain('event: positions');
-    expect(text).toContain('"x":12.5');
   });
 });

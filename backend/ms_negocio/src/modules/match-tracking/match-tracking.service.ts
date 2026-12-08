@@ -1,6 +1,4 @@
 import { Injectable } from '@nestjs/common';
-import type { MessageEvent } from '@nestjs/common';
-import type { Observable } from 'rxjs';
 import { DEFAULT_MATCH_STATUS, MatchStatus } from '../match-management/dto/match-status';
 import { hasDatabaseCode } from '../match-management/database-errors';
 import { Match } from '../matches/entities/match.entity';
@@ -230,15 +228,6 @@ export class MatchTrackingService {
     const board = await this.board(tournamentId, matchId);
     this.events.emit({ matchId, type: 'tracking', data: board.tracking });
     return board;
-  }
-
-  /** Flujo SSE de cambios del partido (posiciones nuevas y cambios de estado del seguimiento). */
-  async stream(tournamentId: number, matchId: number): Promise<Observable<MessageEvent>> {
-    validateId(tournamentId);
-    validateId(matchId);
-    await this.requireTournament(tournamentId);
-    await this.requireMatch(tournamentId, matchId);
-    return this.events.stream(matchId);
   }
 
   private async board(tournamentId: number, matchId: number): Promise<MatchTrackingBoardResponseDto> {

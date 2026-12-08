@@ -5,7 +5,6 @@ import { Subscription, interval } from 'rxjs';
 import { NEGOCIO_API_URL } from '../../negocio-api.config';
 import { TOKEN_KEY } from '../../api.config';
 import { MatchTrackingApiService } from './match-tracking-api.service';
-import { MatchTrackingSimulatorService } from './match-tracking-simulator.service';
 
 @Component({
   selector: 'app-match-tracking',
@@ -27,20 +26,22 @@ export class MatchTrackingComponent implements OnInit, OnDestroy {
   history: any[] = [];
   loading = false;
   busy = false;
-  simulationActive = false;
   error = '';
   message = '';
   ballIdentifier = '';
   ballName = '';
   ballConfigurationDirty = false;
-  private abort?: AbortController;
+  private socket?: WebSocket;
+  private reconnectTimeout?: ReturnType<typeof setTimeout>;
+  private reconnectAttempts = 0;
+  private connectionRejected = false;
   private poll?: Subscription;
   private matchStatusPoll?: Subscription;
   private statusRequest?: Subscription;
   private statusRefreshing = false;
   lastId = 0;
 
-  constructor(private api: MatchTrackingApiService, private simulator: MatchTrackingSimulatorService) {}
+  constructor(private api: MatchTrackingApiService) {}
 
   get rosterReady(): boolean {
     const match = this.board?.match;
@@ -82,11 +83,10 @@ export class MatchTrackingComponent implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     this.stopStream();
     this.stopMatchStatusPolling();
-    this.stopAutoSimulation();
   }
 
   onTournamentChange(): void {
-    this.stopAutoSimulation();
+    this.connectionRejected = false;
     this.matchId = null;
     this.matches = [];
     this.board = null;
@@ -103,7 +103,7 @@ export class MatchTrackingComponent implements OnInit, OnDestroy {
   }
 
   selectMatch(): void {
-    this.stopAutoSimulation();
+    this.connectionRejected = false;
     this.board = null;
     this.history = [];
     this.eligiblePlayers = [];
@@ -127,7 +127,6 @@ export class MatchTrackingComponent implements OnInit, OnDestroy {
         });
         if (this.admin && board.tracking?.status === 'not_started') this.loadEligiblePlayers();
         if (board.tracking?.status === 'active' && board.match?.status === 'in_progress') this.connectStream();
-        this.syncAutoSimulation();
       },
       error: error => this.fail(error),
     });
@@ -172,15 +171,15 @@ export class MatchTrackingComponent implements OnInit, OnDestroy {
   start(): void {
     if (!this.tournamentId || !this.matchId || !this.admin || this.trackingStartBlockReason) return;
     this.busy = true;
+    this.connectionRejected = false;
     this.error = '';
     this.api.start(this.tournamentId, this.matchId).subscribe({
       next: board => {
         this.board = board;
         this.lastId = board.tracking?.lastPositionId ?? 0;
-        this.message = 'Seguimiento iniciado. Esperando posiciones del simulador.';
+        this.message = 'Seguimiento iniciado. Esperando posiciones por WebSocket.';
         this.busy = false;
         this.connectStream();
-        this.syncAutoSimulation();
       },
       error: error => this.fail(error),
     });
@@ -189,7 +188,6 @@ export class MatchTrackingComponent implements OnInit, OnDestroy {
   finish(): void {
     if (!this.tournamentId || !this.matchId || !this.admin) return;
     this.busy = true;
-    this.stopAutoSimulation();
     this.api.finish(this.tournamentId, this.matchId).subscribe({
       next: board => {
         this.board = board;
@@ -199,7 +197,6 @@ export class MatchTrackingComponent implements OnInit, OnDestroy {
       },
       error: error => {
         this.fail(error);
-        this.syncAutoSimulation();
       },
     });
   }
@@ -242,13 +239,12 @@ export class MatchTrackingComponent implements OnInit, OnDestroy {
           ? { ...match, status: latest.match?.status }
           : match);
         const shouldStream = latest.match?.status === 'in_progress' && latest.tracking?.status === 'active';
-        if (shouldStream && !this.abort) this.connectStream();
-        else if (!shouldStream && this.abort) this.stopStream();
-        this.syncAutoSimulation();
+        if (shouldStream) this.connectStream();
+        else this.stopStream();
         if (previousMatchStatus !== latest.match?.status
             && ['finished', 'cancelled'].includes(latest.match?.status)
             && latest.tracking?.status === 'active') this.loadMissingPositions();
-        this.error = '';
+        if (!this.connectionRejected) this.error = '';
       },
       error: error => {
         this.statusRefreshing = false;
@@ -262,49 +258,73 @@ export class MatchTrackingComponent implements OnInit, OnDestroy {
   }
 
   private connectStream(): void {
-    this.stopStream();
     if (!this.tournamentId || !this.matchId || this.board?.match?.status !== 'in_progress') return;
-    this.abort = new AbortController();
-    const token = localStorage.getItem(TOKEN_KEY);
-    if (!token) return;
-    const url = `${NEGOCIO_API_URL}/tournaments/${this.tournamentId}/matches/${this.matchId}/tracking/stream`;
-    void this.readStream(url, token, this.abort.signal);
-    this.poll = interval(12000).subscribe(() => this.recoverPositions());
-  }
-
-  private async readStream(url: string, token: string, signal: AbortSignal): Promise<void> {
-    try {
-      const response = await fetch(url, {
-        headers: { Authorization: `Bearer ${token}`, Accept: 'text/event-stream' },
-        signal,
-      });
-      if (!response.ok || !response.body) throw new Error('No fue posible abrir el seguimiento en vivo.');
-      const reader = response.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = '';
-      while (!signal.aborted) {
-        const { value, done } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-        const chunks = buffer.split('\n\n');
-        buffer = chunks.pop() ?? '';
-        for (const chunk of chunks) this.handleEvent(chunk);
-      }
-    } catch {
-      if (!signal.aborted) this.recoverPositions();
+    if (this.connectionRejected) return;
+    if (this.socket && this.socket.readyState < WebSocket.CLOSING) return;
+    if (this.reconnectTimeout) {
+      clearTimeout(this.reconnectTimeout);
+      this.reconnectTimeout = undefined;
     }
+    const token = localStorage.getItem(TOKEN_KEY);
+    if (!token) {
+      this.error = 'No se encontró la sesión para abrir el seguimiento en vivo.';
+      return;
+    }
+    const url = new URL(`${NEGOCIO_API_URL}/tournaments/${this.tournamentId}/matches/${this.matchId}/tracking/stream`);
+    url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
+    const socket = new WebSocket(url.toString());
+    this.socket = socket;
+    socket.onopen = () => {
+      if (this.socket !== socket) return;
+      socket.send(JSON.stringify({ type: 'authenticate', token }));
+    };
+    socket.onmessage = event => {
+      if (this.socket !== socket) return;
+      this.handleSocketMessage(String(event.data));
+    };
+    socket.onerror = () => {
+      if (this.socket === socket) this.error = 'Se perdió la conexión WebSocket del seguimiento.';
+    };
+    socket.onclose = () => {
+      if (this.socket !== socket) return;
+      this.socket = undefined;
+      if (!this.connectionRejected && this.board?.match?.status === 'in_progress'
+          && this.board?.tracking?.status === 'active') {
+        this.scheduleReconnect();
+      }
+    };
+    if (!this.poll) this.poll = interval(12000).subscribe(() => this.recoverPositions());
   }
 
-  private handleEvent(raw: string): void {
-    const dataLine = raw.split('\n').find(line => line.startsWith('data:'));
-    if (!dataLine) return;
+  private handleSocketMessage(raw: string): void {
     try {
-      const event = JSON.parse(dataLine.slice(5).trim());
-      if (event.positions) this.applyPositions(event.positions);
-      if (event.tracking && this.board) this.board.tracking = event.tracking;
+      const event = JSON.parse(raw);
+      if (event.type === 'ready') {
+        this.reconnectAttempts = 0;
+        this.error = '';
+        this.loadMissingPositions();
+      } else if (event.type === 'positions') {
+        this.applyPositions(event.data?.positions ?? []);
+      } else if (event.type === 'tracking' && this.board) {
+        this.board.tracking = event.data;
+        if (event.data?.status !== 'active') this.stopStream();
+      } else if (event.type === 'error') {
+        this.connectionRejected = true;
+        this.error = event.message || 'El servidor rechazó la conexión WebSocket.';
+      }
     } catch {
       this.error = 'Se recibió una actualización de seguimiento no válida.';
     }
+  }
+
+  private scheduleReconnect(): void {
+    if (this.reconnectTimeout) return;
+    const delay = Math.min(1000 * (2 ** this.reconnectAttempts), 15000);
+    this.reconnectAttempts += 1;
+    this.reconnectTimeout = setTimeout(() => {
+      this.reconnectTimeout = undefined;
+      this.connectStream();
+    }, delay);
   }
 
   private recoverPositions(): void {
@@ -319,31 +339,6 @@ export class MatchTrackingComponent implements OnInit, OnDestroy {
       next: rows => this.applyPositions(rows ?? []),
       error: error => this.fail(error),
     });
-  }
-
-  private syncAutoSimulation(): void {
-    if (!this.admin || !this.tournamentId || !this.matchId || !this.board
-        || this.board.match?.status !== 'in_progress' || this.board.tracking?.status !== 'active') {
-      this.stopAutoSimulation();
-      return;
-    }
-    const started = this.simulator.start(
-      this.tournamentId,
-      this.matchId,
-      this.board,
-      positions => this.applyPositions(positions),
-      error => {
-        this.simulationActive = false;
-        this.fail(error);
-      },
-    );
-    this.simulationActive = this.simulator.isRunning;
-    if (started) this.message = 'Simulación automática activa: se generan posiciones ficticias cada segundo.';
-  }
-
-  private stopAutoSimulation(): void {
-    this.simulator.stop();
-    this.simulationActive = false;
   }
 
   private applyPositions(rows: any[]): void {
@@ -365,8 +360,11 @@ export class MatchTrackingComponent implements OnInit, OnDestroy {
   }
 
   private stopStream(): void {
-    this.abort?.abort();
-    this.abort = undefined;
+    if (this.reconnectTimeout) clearTimeout(this.reconnectTimeout);
+    this.reconnectTimeout = undefined;
+    const socket = this.socket;
+    this.socket = undefined;
+    if (socket && socket.readyState < WebSocket.CLOSING) socket.close();
     this.poll?.unsubscribe();
     this.poll = undefined;
   }

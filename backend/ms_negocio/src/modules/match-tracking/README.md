@@ -2,8 +2,8 @@
 
 Modulo nuevo `match-tracking`: pizarra con el campo del deporte, los jugadores que participan en el
 partido (diferenciados por equipo) y la pelota por separado, con posiciones que se registran desde un
-script simulador y se reflejan en la pizarra. **No modifica ningun modulo, entidad ni migracion existente**;
-la unica edicion fuera de esta carpeta es su registro en `AppModule`.
+script simulador y se reflejan en la pizarra. No cambia entidades ni migraciones; integra WebSocket al arranque
+del backend y reemplaza el simulador Node por uno en Python.
 
 ## API protegida (`/negocio`)
 
@@ -18,7 +18,7 @@ Base: `/tournaments/:tournamentId/matches/:matchId/tracking`
 | `GET` | Pizarra: partido, campo, estado, equipos, jugadores y pelota con su ultima posicion |
 | `POST /positions` | `{ positions: [{ subject: "player"\|"ball", playerId?, teamId?, x, y }] }` (1-100). 201 |
 | `GET /positions?afterId=&subject=&playerId=&limit=` | Historial en orden de registro (limite 200 por defecto, max. 1000) |
-| `GET /stream` | SSE: eventos `positions`, `tracking` y `heartbeat` (cada 25 s) |
+| WebSocket `/stream` | Eventos JSON `positions` y `tracking`; la conexion se autentica con el primer mensaje |
 | `PATCH /finish` | Finaliza el seguimiento sin eliminar nada |
 
 `x` e `y` son porcentajes 0-100 del largo y del ancho del campo (maximo 2 decimales), por lo que sirven para
@@ -36,13 +36,13 @@ padre): futbol, futbol sala, baloncesto, voleibol, tenis y balonmano; otro depor
 ## Como se mantiene actualizada la pizarra
 
 1. Cargar `GET` y dibujar campo, jugadores y pelota. Guardar `tracking.lastPositionId`.
-2. Abrir `GET /stream` (con `fetch` y el header `Authorization`: `EventSource` no permite cabeceras). Cada evento
-   `positions` trae `{ positions: [...] }` con las posiciones nuevas; mover cada punto por `playerId`+`teamId`
-   o por `subject: "ball"`. Un evento `tracking` indica inicio o fin del seguimiento.
+2. Abrir un WebSocket en `/stream` y, al conectar, enviar `{"type":"authenticate","token":"<jwt>"}`.
+   El servidor valida el permiso `GET /stream` con `ms_security`. Los eventos llegan como JSON:
+   `{"type":"positions","data":{"positions":[...]}}` o `{"type":"tracking","data":{...}}`.
 3. Si se pierde la conexion, recuperar lo perdido con `GET /positions?afterId=<ultimo id visto>`.
 
-El bus de eventos es en memoria: con varias instancias del servicio cada una notifica a sus clientes, por eso el
-paso 3 es el respaldo.
+El bus de eventos es en memoria: con varias instancias del servicio cada una notifica a sus propios clientes; el
+paso 3 recupera las posiciones persistidas que no llegaron en vivo.
 
 ## Criterios de aceptacion
 
@@ -53,8 +53,8 @@ paso 3 es el respaldo.
 | Jugadores que participan, y solo ellos | Convocatoria explícita del partido, elegida desde los contratos (`player_teams`) vigentes de sus dos equipos |
 | Identificar y diferenciar jugadores y equipos | `name`, `label` (iniciales), `teamId`, `side` y `color` por equipo |
 | Pelota independiente y la del partido | `match_balls.identifier` identifica el balón; `match_ball_assignments` lo asigna al partido y la sesión conserva una copia |
-| Registrar y actualizar posicion (script) | `POST /positions` y `scripts/simulate-match-tracking.mjs` |
-| La pizarra refleja los cambios | SSE `positions`, la ultima posicion en `GET` y el incremental con `afterId` |
+| Registrar y actualizar posicion (script) | `POST /positions` y `scripts/simulate-match-tracking.py` |
+| La pizarra refleja los cambios | WebSocket `positions`, la ultima posicion en `GET` y el incremental con `afterId` |
 | Posiciones asociadas al partido | `match_positions.match_id` (FK) y `session_id` |
 | Identificar jugador o pelota | `subject_type` + `player_id` + `team_id`; CHECK: jugador con ambos, pelota sin ninguno |
 | Conservar los registros | Cada actualizacion agrega una fila; nada se sobrescribe |
@@ -87,43 +87,29 @@ Antes de iniciar: seleccione el torneo y partido, guarde una convocatoria con ju
 registre/asigne el balón desde la interfaz de administrador. Gestión de competencias controla el estado del
 partido (`in_progress`, `finished` o `cancelled`); el modulo consulta la pizarra cada 10 segundos para detectar
 los cambios, habilitar el inicio y detener la vista en vivo cuando corresponda. La hora programada no cambia el
-estado automáticamente. Los aficionados pueden consultar el tablero, las posiciones y el flujo SSE; solo un
-administrador puede configurar, iniciar, actualizar mediante el simulador y finalizar el seguimiento.
+estado automáticamente. Los aficionados pueden consultar el tablero, las posiciones y el flujo WebSocket; solo
+un administrador puede configurar, iniciar y finalizar el seguimiento. Un simulador Python externo puede enviar
+posiciones.
 La consulta del deporte usa `WITH RECURSIVE` (MySQL 8).
 
-## Simulador
+## Simulador Python automático (desarrollo local)
 
-Al iniciar o abrir un seguimiento activo desde la interfaz como administrador, el frontend genera y registra
-posiciones ficticias cada segundo. La simulación se detiene al finalizar el seguimiento, cambiar de partido o
-salir de la pantalla. No representa datos reales de GPS ni eventos deportivos. El script de terminal descrito
-abajo sigue disponible como alternativa; no lo ejecute a la vez que la simulación automática.
+Al iniciar el backend en desarrollo (`npm run start:dev` desde `backend/ms_negocio`), se inicia el worker
+Python automáticamente, sin JWT ni comandos PowerShell adicionales. Al iniciar un seguimiento desde la interfaz,
+el backend le envía el tablero; el worker genera posiciones y el propio backend las valida, persiste y publica
+por WebSocket. Solo simula partidos en curso con seguimiento activo.
 
-El partido debe estar en estado `in_progress`, cambiado desde Gestión de competencias. El script valida el estado
-antes de iniciar el seguimiento; tener una hora programada no es suficiente. También requiere convocatoria de
-ambos equipos y pelota asignada. Envía como máximo 100 posiciones por solicitud y registra el progreso cada
-10 actualizaciones por defecto.
+Al finalizar el seguimiento, o cuando el partido deja de estar en curso, la simulación se detiene. Si se reinicia
+el backend, recupera los seguimientos activos; si el worker Python falla, el backend lo reinicia. La simulación
+se desactiva por defecto en producción para evitar generar datos ficticios allí. En desarrollo local se puede
+desactivar con `MATCH_TRACKING_SIMULATOR_ENABLED=false`. Se requiere Python 3 disponible como `python`; se puede
+configurar otra ruta con `PYTHON_EXECUTABLE`.
 
-En Bash:
-
-```bash
-TOKEN=<jwt> node scripts/simulate-match-tracking.mjs --tournament 1 --match 5
-```
-
-En PowerShell:
-
-```powershell
-$env:TOKEN = '<jwt>'
-node scripts/simulate-match-tracking.mjs --tournament 1 --match 5
-```
-
-Opciones disponibles: `--base` (por defecto `http://localhost:3001`; también acepta una URL que termine en
-`/negocio`), `--ticks` (60; `0` simula hasta Ctrl+C), `--interval` (1000 ms), `--log-every` (10) y `--finish`
-(finaliza el seguimiento al salir). El script inicia el seguimiento si aún no existe y el partido está en curso;
-si ya está activo, continúa registrando. No cambia el estado del partido ni elimina posiciones.
+El frontend solo recibe coordenadas mediante WebSocket; no representa datos reales de GPS ni eventos deportivos.
 
 ## Pendientes de despliegue
 
 En cada entorno ejecutar la migracion y `--seed-business-permissions` en `ms_security`. Asignar al rol
 `Usuario` solamente los permisos de lectura necesarios (`GET /tournaments`, partidos del torneo, tablero,
-posiciones e SSE); las escrituras y el control del seguimiento quedan para `Administrador`/simulador.
+posiciones y WebSocket); las escrituras y el control del seguimiento quedan para `Administrador`.
 Hay una coleccion Postman en `postman/ms_negocio.hu-gc-09.postman_collection.json`.

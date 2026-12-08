@@ -314,11 +314,5 @@ describe('MatchTrackingService', () => {
       await expect(service.finish(1, 5)).rejects.toBeInstanceOf(MatchTrackingAlreadyFinishedError);
     });
 
-    it('opens the live stream only for an existing match', async () => {
-      const stream = await service.stream(1, 5);
-      expect(typeof stream.subscribe).toBe('function');
-      repository.findMatch.mockResolvedValueOnce(null);
-      await expect(service.stream(1, 5)).rejects.toBeInstanceOf(MatchTrackingMatchNotFoundError);
-    });
   });
 });

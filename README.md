@@ -8,11 +8,13 @@ la base de `ms_negocio` para competencias, seguimiento, pagos y apuestas.
 ## 1. Backend (puerto 8181)
 
 Requisitos: Java 25, MySQL con una base `security_ms_db` (o la que indiques en `DB_URL`).
+Para la configuración local, copia `backend/ms_security/.env.example` a
+`backend/ms_security/.env`, completa `DB_PASSWORD` y `JWT_SECRET` y ejecuta
+Spring desde `backend/ms_security`; el archivo local se carga automáticamente y
+está excluido de Git.
 
 ```bash
 cd backend/ms_security
-export DB_PASSWORD=tu_clave_mysql        # obligatoria
-# opcionales: DB_URL, DB_USERNAME, CORS_ORIGINS (por defecto http://localhost:4200)
 ./mvnw spring-boot:run
 ```
 

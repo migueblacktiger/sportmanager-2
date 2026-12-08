@@ -13,16 +13,12 @@ Las áreas Angular usan `NEGOCIO_API_URL` y `negocioAuthInterceptor`, que adjunt
 El administrador selecciona el torneo y partido, configura los jugadores convocados desde los contratos vigentes
 de ambos equipos y registra/asigna el balón con su identificador y nombre. Solo entonces puede iniciar el
 seguimiento. La pizarra muestra únicamente esa convocatoria y el balón asociado al partido. El aficionado puede
-consultar el tablero, el historial y los cambios SSE, pero no configurar ni escribir posiciones.
+consultar el tablero, el historial y los cambios en tiempo real por WebSocket, pero no configurar ni escribir posiciones.
 
-El simulador genera las posiciones de los jugadores convocados y del balón. Ejecución desde `backend/ms_negocio`
-con partido en curso, convocatoria y balón ya configurados:
-
-```bash
-TOKEN=<jwt> node scripts/simulate-match-tracking.mjs --tournament 1 --match 5 --ticks 60 --interval 1000
-```
-
-Agregue `--finish` para finalizar sin eliminar el partido, el balón ni el historial.
+En desarrollo local, el backend inicia automáticamente el worker Python al ejecutar `npm run start:dev`.
+Al iniciar el seguimiento desde la interfaz, el worker simula las coordenadas y el backend las difunde a la
+pizarra mediante WebSocket. No requiere token manual ni comandos adicionales. La simulación automática se
+desactiva por defecto en producción; requiere Python accesible como `python` en la máquina local.
 
 ## HU-GC-10 — Métodos de pago
 

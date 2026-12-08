@@ -15,6 +15,8 @@ import { MatchTrackingSession } from './entities/match-tracking-session.entity';
 import { MatchTrackingParticipant } from './entities/match-tracking-participant.entity';
 import { MatchTrackingController } from './match-tracking.controller';
 import { MatchTrackingEventsService } from './match-tracking-events.service';
+import { MatchTrackingSimulatorService } from './match-tracking-simulator.service';
+import { MatchTrackingSocketService } from './match-tracking-socket.service';
 import { MatchTrackingService } from './match-tracking.service';
 import { MatchTrackingMapper } from './mappers/match-tracking.mapper';
 import { MatchTrackingRepository } from './repositories/match-tracking.repository';
@@ -25,6 +27,9 @@ import { MatchTrackingRepository } from './repositories/match-tracking.repositor
     Match, MatchDetail, TournamentPhase, Tournament, Sport, Team, Player, PlayerTeam,
   ])],
   controllers: [MatchTrackingController],
-  providers: [MatchTrackingService, MatchTrackingRepository, MatchTrackingMapper, MatchTrackingEventsService],
+  providers: [
+    MatchTrackingService, MatchTrackingRepository, MatchTrackingMapper,
+    MatchTrackingEventsService, MatchTrackingSocketService, MatchTrackingSimulatorService,
+  ],
 })
 export class MatchTrackingModule {}

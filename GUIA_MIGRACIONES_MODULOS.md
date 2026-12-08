@@ -26,6 +26,7 @@ orden cronológico del inventario de abajo.
 |---|---|
 | Gestión de competencias | Deportes, equipos, torneos, jugadores, inscripciones, fases, grupos y partidos; también escenarios, detalles del partido, asistencias, resultados, anotaciones, audiencias, localidades y asignación de escenarios a torneos. La base llega hasta `1796342400000-CreateMatchAudiences`; las extensiones son `1796428800000-AddVenueHierarchy`, `1796515200000-CreateTournamentVenues` y `1796601600000-CreateVenueLocalities`. |
 | Perfiles propios | `1796428800000-CreateUserProfileLinks` crea la tabla `hinchas` y vincula opcionalmente un `Player` con un usuario. Los identificadores de usuarios pertenecen a `ms_security`; no hay claves foráneas entre bases. |
+| Equipos seguidos | `1796688000000-CreateHinchaTeamFollows` vincula hinchas con equipos después de crear `hinchas`. |
 | Seguimiento deportivo | La cadena base de competencias, contratos de jugadores (`CreatePlayerTeams`) y partidos; además `1796428800000-CreateMatchTracking` y `1796860800000-CreateMatchTrackingRosterAndBalls`. |
 | Métodos de pago | `1796515200000-CreatePaymentMethods`. Los identificadores de aficionados pertenecen a `ms_security`; no hay una clave foránea entre ambas bases. |
 | Apuestas deportivas | Partidos y métodos de pago; `1796601600000-CreateMatchBetting` y `1796688000000-CreateBets`. |
@@ -39,7 +40,7 @@ demás migraciones.
 ## Inventario completo y orden
 
 TypeORM aplica las migraciones pendientes ordenadas por su timestamp. Este es el
-inventario que debe quedar registrado como ejecutado:
+inventario de 31 migraciones que debe quedar registrado como ejecutado:
 
 1. `1795046400000-CreateSports`
 2. `1795132800000-CreateTeams`
@@ -68,9 +69,10 @@ inventario que debe quedar registrado como ejecutado:
 25. `1796601600000-CreateMatchBetting`
 26. `1796601600000-CreateVenueLocalities`
 27. `1796688000000-CreateBets`
-28. `1796774400000-CreateBetSettlements`
-29. `1796860800000-CreateMatchTrackingRosterAndBalls`
-30. `1796947200000-CreateBetNotifications`
+28. `1796688000000-CreateHinchaTeamFollows`
+29. `1796774400000-CreateBetSettlements`
+30. `1796860800000-CreateMatchTrackingRosterAndBalls`
+31. `1796947200000-CreateBetNotifications`
 
 Algunas migraciones comparten timestamp. TypeORM ordena por timestamp y no
 define un orden funcional entre esas migraciones empatadas; cada grupo empatado
@@ -102,7 +104,7 @@ es independiente y no tiene claves foráneas entre sus miembros.
    npm run migration:show
    ```
 
-5. Confirme que las 30 migraciones figuran ejecutadas, que el proceso terminó
+5. Confirme que las 31 migraciones figuran ejecutadas, que el proceso terminó
    sin errores y que el servicio de negocio puede iniciar. En una instalación
    nueva, la base de datos debe existir antes de ejecutar el comando.
 

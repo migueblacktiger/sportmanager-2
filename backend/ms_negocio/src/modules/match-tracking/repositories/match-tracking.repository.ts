@@ -12,7 +12,7 @@ import { MatchBall } from '../entities/match-ball.entity';
 import { MatchBallAssignment } from '../entities/match-ball-assignment.entity';
 import { MatchTrackingSession } from '../entities/match-tracking-session.entity';
 import { MatchTrackingParticipant } from '../entities/match-tracking-participant.entity';
-import { DEFAULT_HISTORY_LIMIT, TrackingSubject } from '../match-tracking.constants';
+import { DEFAULT_HISTORY_LIMIT, TrackingStatus, TrackingSubject } from '../match-tracking.constants';
 import {
   MatchTrackingMatchNotFoundError,
   MatchTrackingReferenceConflictError,
@@ -36,6 +36,11 @@ export interface PositionFilters {
   subject?: TrackingSubject;
   playerId?: number;
   limit?: number;
+}
+
+export interface ActiveTrackingMatch {
+  tournamentId: number;
+  matchId: number;
 }
 
 /**
@@ -182,6 +187,16 @@ export class MatchTrackingRepository {
 
   findSession(matchId: number): Promise<MatchTrackingSession | null> {
     return this.dataSource.getRepository(MatchTrackingSession).findOneBy({ matchId });
+  }
+
+  findActiveTrackingMatches(): Promise<ActiveTrackingMatch[]> {
+    return this.dataSource.getRepository(MatchTrackingSession).createQueryBuilder('session')
+      .innerJoin('session.match', 'match')
+      .innerJoin('match.phase', 'phase')
+      .select('phase.tournamentId', 'tournamentId')
+      .addSelect('session.matchId', 'matchId')
+      .where('session.status = :status', { status: TrackingStatus.Active })
+      .getRawMany<ActiveTrackingMatch>();
   }
 
   findBallAssignment(matchId: number): Promise<MatchBallAssignment | null> {

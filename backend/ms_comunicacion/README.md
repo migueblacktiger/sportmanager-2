@@ -37,10 +37,11 @@ Spring resuelve sus dependencias mediante el Maven Wrapper en el paso 4.
 
 ### 2. Configurar el entorno de los tres servicios
 
-Crea `backend/ms_comunicacion/.env` y `backend/ms_negocio/.env` a partir de sus
-respectivos `.env.example` si aún no existen. Conserva la configuración local
-existente. Para Spring, exporta las variables al proceso; su `.env.example`
-documenta la credencial del chat y el servicio no carga ese archivo automáticamente.
+Crea `backend/ms_comunicacion/.env`, `backend/ms_negocio/.env` y
+`backend/ms_security/.env` a partir de sus respectivos `.env.example` si aún no
+existen. Conserva la configuración local existente. `ms_security` carga su
+`.env` ignorado al ejecutarse desde su directorio; los otros dos servicios lo
+cargan mediante dotenv.
 
 | Servicio | Variables |
 | --- | --- |

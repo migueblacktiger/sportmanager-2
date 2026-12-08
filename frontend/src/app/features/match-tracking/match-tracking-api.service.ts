@@ -3,29 +3,6 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { NEGOCIO_API_URL } from '../../negocio-api.config';
 import { timeout } from 'rxjs';
 
-export interface MatchTrackingPositionInput {
-  subject: 'player' | 'ball';
-  playerId?: number;
-  teamId?: number;
-  x: number;
-  y: number;
-}
-
-export interface MatchTrackingPosition {
-  id: number;
-  subject: 'player' | 'ball';
-  playerId?: number | null;
-  teamId?: number | null;
-  x: number;
-  y: number;
-  recordedAt: string;
-}
-
-export interface RecordedPositionsResponse {
-  recorded: number;
-  positions: MatchTrackingPosition[];
-}
-
 @Injectable({ providedIn: 'root' })
 export class MatchTrackingApiService {
   private http = inject(HttpClient);
@@ -44,12 +21,6 @@ export class MatchTrackingApiService {
   positions(tournamentId: number, matchId: number, afterId?: number) {
     let params = new HttpParams(); if (afterId) params = params.set('afterId', afterId);
     return this.http.get<any[]>(`${this.base}/tournaments/${tournamentId}/matches/${matchId}/tracking/positions`, { params }).pipe(timeout(15000));
-  }
-  recordPositions(tournamentId: number, matchId: number, positions: MatchTrackingPositionInput[]) {
-    return this.http.post<RecordedPositionsResponse>(
-      `${this.base}/tournaments/${tournamentId}/matches/${matchId}/tracking/positions`,
-      { positions },
-    ).pipe(timeout(15000));
   }
   finish(tournamentId: number, matchId: number) { return this.http.patch<any>(`${this.base}/tournaments/${tournamentId}/matches/${matchId}/tracking/finish`, {}).pipe(timeout(15000)); }
 }

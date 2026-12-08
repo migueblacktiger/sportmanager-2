@@ -1,8 +1,6 @@
 import {
-  Body, Controller, Get, Param, ParseIntPipe, Patch, Post, Put, Query, Sse, UseFilters,
+  Body, Controller, Get, Param, ParseIntPipe, Patch, Post, Put, Query, UseFilters,
 } from '@nestjs/common';
-import type { MessageEvent } from '@nestjs/common';
-import type { Observable } from 'rxjs';
 import type {
   EligiblePlayerDto, MatchTrackingBoardResponseDto, PositionResponseDto, RecordedPositionsResponseDto,
 } from './dto/match-tracking-response.dto';
@@ -76,15 +74,6 @@ export class MatchTrackingController {
     @Query() query: PositionsQueryDto,
   ): Promise<PositionResponseDto[]> {
     return this.service.findPositions(tournamentId, matchId, query);
-  }
-
-  /** Server-Sent Events: eventos `positions`, `tracking` y `heartbeat`. */
-  @Sse('stream')
-  stream(
-    @Param('tournamentId', ParseIntPipe) tournamentId: number,
-    @Param('matchId', ParseIntPipe) matchId: number,
-  ): Promise<Observable<MessageEvent>> {
-    return this.service.stream(tournamentId, matchId);
   }
 
   @Patch('finish')

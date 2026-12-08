@@ -184,37 +184,6 @@
       }
     },
     {
-      "name": "Flujo SSE (stream)",
-      "request": {
-        "method": "GET",
-        "header": [
-          {
-            "key": "Authorization",
-            "value": "Bearer {{token}}"
-          },
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "url": {
-          "raw": "{{baseUrl}}/negocio/tournaments/{{tournamentId}}/matches/{{matchId}}/tracking/stream",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "negocio",
-            "tournaments",
-            "{{tournamentId}}",
-            "matches",
-            "{{matchId}}",
-            "tracking",
-            "stream"
-          ]
-        }
-      }
-    },
-    {
       "name": "Finalizar seguimiento",
       "request": {
         "method": "PATCH",
