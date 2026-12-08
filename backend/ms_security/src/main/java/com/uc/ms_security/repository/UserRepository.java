@@ -19,6 +19,8 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     Optional<User> findByEmail(String email);
 
+    boolean existsByIdAndEnabledTrue(Long id);
+
     /*
      * User.profile es el lado inverso (mappedBy) de un @OneToOne opcional:
      * Hibernate no puede dejarlo realmente LAZY y lanzaría un SELECT por usuario (N+1).

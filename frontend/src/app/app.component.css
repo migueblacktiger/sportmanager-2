@@ -162,3 +162,15 @@
     right: -44px;
   }
 }
+
+.main-nav .chat-nav-count { margin-left: auto; padding: .15rem .45rem; border-radius: 1rem; background: #153f32; color: #a2f4c4; font-size: .75rem; }
+.chat-live-toast { position: fixed; z-index: 1000; bottom: 1.5rem; right: 1.5rem; max-width: calc(100vw - 3rem);
+  padding: .9rem 1.2rem; border: 1px solid #4db789; border-radius: .85rem; background: #102b31; color: #effdf5; box-shadow: 0 12px 30px #0006; }
+
+.main-area.chat-layout {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  block-size: 100dvh;
+  min-block-size: 410px;
+}
+.chat-layout .page-content { display: grid; grid-template-rows: minmax(0, 1fr); min-block-size: 0; padding-block: 12px; }

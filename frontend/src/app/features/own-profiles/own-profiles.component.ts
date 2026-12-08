@@ -17,6 +17,7 @@ export class OwnProfilesComponent implements OnInit {
   private readonly fb = inject(FormBuilder).nonNullable;
 
   @Output() hinchaConfirmed = new EventEmitter<void>();
+  @Output() profilesConfirmed = new EventEmitter<OwnProfiles>();
 
   readonly form = this.fb.group({
     hincha: false,
@@ -82,6 +83,7 @@ export class OwnProfilesComponent implements OnInit {
 
   private acceptProfiles(profiles: OwnProfiles): void {
     this.profiles = profiles;
+    this.profilesConfirmed.emit(profiles);
     if (profiles.hincha) this.hinchaConfirmed.emit();
   }
 }

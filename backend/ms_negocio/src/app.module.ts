@@ -3,6 +3,7 @@ import { ConfigModule } from '@nestjs/config';
 import { DatabaseModule } from './config/database.module';
 import { validateEnvironment } from './config/environment';
 import { CommonModule } from './common/common.module';
+import { ChatDirectoryModule } from './modules/chat-directory/chat-directory.module';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { SkillsModule } from './modules/skills/skills.module';
@@ -37,6 +38,7 @@ import { TournamentVenuesModule } from './modules/tournament-venues/tournament-v
     ConfigModule.forRoot({ isGlobal: true, validate: validateEnvironment }),
     DatabaseModule,
     CommonModule,
+    ChatDirectoryModule,
     SportsModule,
     SkillsModule,
     TeamsModule,

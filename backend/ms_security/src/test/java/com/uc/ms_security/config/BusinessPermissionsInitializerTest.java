@@ -5,6 +5,7 @@ import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -438,6 +439,71 @@ class BusinessPermissionsInitializerTest {
     void teamFollowSeedRejectsAFlagWithValue() {
         assertThrows(IllegalArgumentException.class,
                 () -> initializer.run(new DefaultApplicationArguments("--seed-team-follow-permissions=false")));
+        verifyNoInteractions(permissionRepository, roleRepository, rolePermissionRepository);
+    }
+
+    @Test
+    void directChatSeedGrantsOnlyItsSixHttpPermissionsAndPreservesRevocation() {
+        var user = role(81L, AuthService.DEFAULT_ROLE);
+        when(roleRepository.findByNameIgnoreCaseForUpdate(AuthService.DEFAULT_ROLE)).thenReturn(Optional.of(user));
+        var args = new DefaultApplicationArguments("--seed-direct-chat-permissions");
+        var expected = Map.of(
+                "POST /comunicacion/me/chat/conversations", "DirectChat",
+                "GET /comunicacion/me/chat/conversations", "DirectChat",
+                "GET /comunicacion/me/chat/conversations/{conversationId}/messages", "DirectChat",
+                "POST /comunicacion/me/chat/socket-ticket", "DirectChat",
+                "PUT /comunicacion/me/chat/conversations/{conversationId}/read", "DirectChat",
+                "GET /comunicacion/me/chat/conversations/{conversationId}/peer-photo", "DirectChat");
+
+        initializer.run(args);
+        assertEquals(6, permissions.size());
+        assertEquals(6, assignments.size());
+        assertEquals(expected, permissionModels(expected));
+        for (var permission : permissions.values()) {
+            assertTrue(assignments.containsKey(pair(user.getId(), permission.getId())));
+        }
+
+        var revoked = pair(user.getId(), permissions.get("POST /comunicacion/me/chat/conversations").getId());
+        assignments.remove(revoked);
+        var remaining = new LinkedHashMap<>(assignments);
+        clearInvocations(permissionRepository, rolePermissionRepository);
+        initializer.run(args);
+        assertEquals(remaining, assignments);
+        assertEquals(expected, permissionModels(expected));
+        verify(permissionRepository, never()).save(any(Permission.class));
+        verifyNoInteractions(rolePermissionRepository);
+        verify(roleRepository, never()).findByNameIgnoreCaseForUpdate(AuthService.ADMIN_ROLE);
+    }
+
+    @Test
+    void directChatInboxUpgradeCreatesOnlyTheTwoNewGrants() {
+        var user = role(81L, AuthService.DEFAULT_ROLE);
+        when(roleRepository.findByNameIgnoreCaseForUpdate(AuthService.DEFAULT_ROLE)).thenReturn(Optional.of(user));
+        var revoked = existing("POST /comunicacion/me/chat/conversations", "DirectChat");
+        var list = existing("GET /comunicacion/me/chat/conversations", "DirectChat");
+        var history = existing("GET /comunicacion/me/chat/conversations/{conversationId}/messages", "DirectChat");
+        var listGrant = grant(user, list);
+        var historyGrant = grant(user, history);
+        var ticket = existing("POST /comunicacion/me/chat/socket-ticket", "DirectChat");
+
+        initializer.run(new DefaultApplicationArguments("--seed-direct-chat-permissions"));
+
+        for (String route : List.of("PUT /comunicacion/me/chat/conversations/{conversationId}/read",
+                "GET /comunicacion/me/chat/conversations/{conversationId}/peer-photo")) {
+            assertTrue(assignments.containsKey(pair(user.getId(), permissions.get(route).getId())));
+        }
+        assertFalse(assignments.containsKey(pair(user.getId(), ticket.getId())));
+        assertFalse(assignments.containsKey(pair(user.getId(), revoked.getId())));
+        assertSame(listGrant, assignments.get(pair(user.getId(), list.getId())));
+        assertSame(historyGrant, assignments.get(pair(user.getId(), history.getId())));
+        verify(permissionRepository, times(2)).save(any(Permission.class));
+        verify(rolePermissionRepository, times(2)).save(any(RolePermission.class));
+    }
+
+    @Test
+    void directChatSeedRejectsAFlagWithValue() {
+        assertThrows(IllegalArgumentException.class,
+                () -> initializer.run(new DefaultApplicationArguments("--seed-direct-chat-permissions=false")));
         verifyNoInteractions(permissionRepository, roleRepository, rolePermissionRepository);
     }
 

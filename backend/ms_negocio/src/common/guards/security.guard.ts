@@ -8,6 +8,7 @@ import axios from 'axios';
 import type { Request } from 'express';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
 import type { PermissionValidationRequestDto } from '../dto/permission-validation.dto';
+import { CHAT_PROFILE_DELEGATION, CHAT_PROFILE_PATH } from '../../modules/chat-directory/chat-directory.guard';
 
 const MAX_USER_ID = 9223372036854775807n;
 
@@ -33,6 +34,11 @@ export class SecurityGuard implements CanActivate {
     const url = request.path;
     if (url !== '/negocio' && !url.startsWith('/negocio/')) {
       throw new ForbiddenException('Ruta fuera del espacio de negocio');
+    }
+    if (url === CHAT_PROFILE_PATH && request.method === 'POST'
+        && this.reflector.get<boolean>(CHAT_PROFILE_DELEGATION, context.getHandler())) {
+      // The route decorator also attaches ChatDirectoryGuard to require both credentials.
+      return true;
     }
     const body: PermissionValidationRequestDto = { url, method: request.method };
     let authenticatedUserId: string | undefined;

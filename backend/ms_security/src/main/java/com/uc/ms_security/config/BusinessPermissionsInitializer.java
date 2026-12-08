@@ -27,6 +27,7 @@ public class BusinessPermissionsInitializer implements ApplicationRunner {
     private static final String OPTION = "seed-business-permissions";
     private static final String OWN_PROFILES_OPTION = "seed-own-profile-permissions";
     private static final String TEAM_FOLLOWS_OPTION = "seed-team-follow-permissions";
+    private static final String DIRECT_CHAT_OPTION = "seed-direct-chat-permissions";
     private static final List<Definition> OWN_PROFILE_PERMISSIONS = List.of(
             new Definition("OwnProfiles", "/negocio/me/profiles", "GET"),
             new Definition("OwnProfiles", "/negocio/me/profiles", "PUT")
@@ -39,6 +40,14 @@ public class BusinessPermissionsInitializer implements ApplicationRunner {
     );
     private static final Definition ADMIN_TEAM_FOLLOW_PERMISSION =
             new Definition("HinchaTeamFollow", "/negocio/teams/{teamId}/followers", "GET");
+    private static final List<Definition> DIRECT_CHAT_PERMISSIONS = List.of(
+            new Definition("DirectChat", "/comunicacion/me/chat/conversations", "POST"),
+            new Definition("DirectChat", "/comunicacion/me/chat/conversations", "GET"),
+            new Definition("DirectChat", "/comunicacion/me/chat/conversations/{conversationId}/messages", "GET"),
+            new Definition("DirectChat", "/comunicacion/me/chat/socket-ticket", "POST"),
+            new Definition("DirectChat", "/comunicacion/me/chat/conversations/{conversationId}/read", "PUT"),
+            new Definition("DirectChat", "/comunicacion/me/chat/conversations/{conversationId}/peer-photo", "GET")
+    );
     private static final List<Definition> CATALOG = List.of(
             new Definition("Sport", "/negocio/sports", "POST"),
             new Definition("Sport", "/negocio/sports", "GET"),
@@ -184,11 +193,15 @@ public class BusinessPermissionsInitializer implements ApplicationRunner {
     public void run(ApplicationArguments args) {
         if (args.containsOption(OWN_PROFILES_OPTION)) {
             validateFlag(args, OWN_PROFILES_OPTION);
-            seedOwnProfilePermissions();
+            seedNewUserPermissions(OWN_PROFILE_PERMISSIONS);
         }
         if (args.containsOption(TEAM_FOLLOWS_OPTION)) {
             validateFlag(args, TEAM_FOLLOWS_OPTION);
             seedTeamFollowPermissions();
+        }
+        if (args.containsOption(DIRECT_CHAT_OPTION)) {
+            validateFlag(args, DIRECT_CHAT_OPTION);
+            seedNewUserPermissions(DIRECT_CHAT_PERMISSIONS);
         }
         if (!args.containsOption(OPTION)) {
             return;
@@ -210,11 +223,11 @@ public class BusinessPermissionsInitializer implements ApplicationRunner {
         }
     }
 
-    private void seedOwnProfilePermissions() {
+    private void seedNewUserPermissions(List<Definition> definitions) {
         Role user = roleRepository.findByNameIgnoreCaseForUpdate(AuthService.DEFAULT_ROLE)
                 .orElseThrow(() -> new IllegalStateException(
                         "No existe el rol base Usuario; revisa la inicializacion de seguridad"));
-        for (Definition definition : OWN_PROFILE_PERMISSIONS) {
+        for (Definition definition : definitions) {
             grantNewPermission(user, definition);
         }
     }
