@@ -112,6 +112,29 @@ class PermissionValidationTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.allowed").value(false));
     }
 
+    @Test
+    void ticketReservationTemplatesMatchTheFourUserRoutesWithoutBroadening() throws Exception {
+        grant("/negocio/ticket-sales/matches/{matchId}/reservations", "POST");
+        request("{\"url\":\"/negocio/ticket-sales/matches/12/reservations\",\"method\":\"POST\"}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.allowed").value(true));
+        request("{\"url\":\"/negocio/ticket-sales/matches/12/reservations/30\",\"method\":\"POST\"}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.allowed").value(false));
+
+        grant("/negocio/me/ticket-reservations", "GET");
+        request("{\"url\":\"/negocio/me/ticket-reservations\",\"method\":\"GET\"}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.allowed").value(true));
+
+        grant("/negocio/me/ticket-reservations/{reservationId}", "GET");
+        request("{\"url\":\"/negocio/me/ticket-reservations/30\",\"method\":\"GET\"}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.allowed").value(true));
+
+        grant("/negocio/me/ticket-reservations/{reservationId}/cancel", "PATCH");
+        request("{\"url\":\"/negocio/me/ticket-reservations/30/cancel\",\"method\":\"PATCH\"}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.allowed").value(true));
+        request("{\"url\":\"/negocio/me/ticket-reservations/30/cancel/extra\",\"method\":\"PATCH\"}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.allowed").value(false));
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"/otro/sports/15", "/negocio/sports/15/extra", "/negocio/sports/name"})
     void doesNotBroadenRouteMatching(String route) throws Exception {

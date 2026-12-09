@@ -30,7 +30,17 @@ public class BusinessPermissionsInitializer implements ApplicationRunner {
             new Definition("OwnProfiles", "/negocio/me/profiles", "GET"),
             new Definition("OwnProfiles", "/negocio/me/profiles", "PUT"),
             new Definition("TicketSale", "/negocio/ticket-sales/matches", "GET"),
-            new Definition("TicketSale", "/negocio/ticket-sales/matches/{matchId}/localities", "GET")
+            new Definition("TicketSale", "/negocio/ticket-sales/matches/{matchId}/localities", "GET"),
+            new Definition(
+                    "TicketReservation",
+                    "/negocio/ticket-sales/matches/{matchId}/reservations",
+                    "POST"),
+            new Definition("TicketReservation", "/negocio/me/ticket-reservations", "GET"),
+            new Definition("TicketReservation", "/negocio/me/ticket-reservations/{reservationId}", "GET"),
+            new Definition(
+                    "TicketReservation",
+                    "/negocio/me/ticket-reservations/{reservationId}/cancel",
+                    "PATCH")
     );
     private static final List<Definition> CATALOG = List.of(
             new Definition("Sport", "/negocio/sports", "POST"),

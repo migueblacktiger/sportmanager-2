@@ -14,6 +14,7 @@ import { MatchLocalityInventory } from './entities/match-locality-inventory.enti
 import { MatchTicketSale } from './entities/match-ticket-sale.entity';
 import { TicketInventoryMapper } from './mappers/ticket-inventory.mapper';
 import { TicketInventoryRepository } from './repositories/ticket-inventory.repository';
+import { TicketReservationsService } from './ticket-reservations.service';
 
 const DUPLICATE_CODES = ['ER_DUP_ENTRY'];
 
@@ -22,6 +23,7 @@ export class TicketInventoryService {
   constructor(
     private readonly repository: TicketInventoryRepository,
     private readonly mapper: TicketInventoryMapper,
+    private readonly reservations: TicketReservationsService,
   ) {}
 
   async updateSale(
@@ -67,6 +69,10 @@ export class TicketInventoryService {
     localityId: number,
     dto: ConfigureMatchLocalityInventoryDto,
   ): Promise<MatchLocalityInventoryResponseDto> {
+    await this.reservations.expireDueReservationsForInventoryRows(
+      matchId,
+      [localityId],
+    );
     try {
       return await this.repository.transaction(async unitOfWork => {
         const match = await unitOfWork.findMatchForUpdate(matchId);
@@ -84,7 +90,15 @@ export class TicketInventoryService {
         this.assertLocalityCanBeConfigured(locality, detail.venueId, dto.capacityLimit);
 
         let inventory = await unitOfWork.findInventoryForUpdate(matchId, localityId);
-        if (inventory && dto.capacityLimit < inventory.reservedCount + inventory.soldCount) {
+        const activeReservedCount = inventory
+          ? await unitOfWork.findActiveReservedCount(inventory.id, new Date())
+          : 0;
+        if (inventory && inventory.reservedCount !== activeReservedCount) {
+          throw new ConflictException(
+            'Los contadores de reservas están siendo actualizados; vuelve a intentar',
+          );
+        }
+        if (inventory && dto.capacityLimit < activeReservedCount + inventory.soldCount) {
           throw new ConflictException(
             'El cupo no puede ser menor que las entradas reservadas o vendidas',
           );
@@ -114,12 +128,14 @@ export class TicketInventoryService {
     matchId: number,
   ): Promise<MatchLocalityInventoryResponseDto[]> {
     await this.findMatch(matchId);
+    await this.reservations.expireDueReservationsBatch(matchId);
     return this.mapper.toAdminInventoryList(
       await this.repository.findAdminInventories(matchId),
     );
   }
 
   async findAvailableMatches(): Promise<PublicTicketSaleMatchResponseDto[]> {
+    await this.reservations.expireDueReservationsBatch();
     const rows = await this.repository.findAvailableInventoryRows();
     return this.mapper.toPublicMatchList(rows);
   }
@@ -128,6 +144,7 @@ export class TicketInventoryService {
     matchId: number,
   ): Promise<PublicTicketLocalityResponseDto[]> {
     await this.findMatch(matchId);
+    await this.reservations.expireDueReservationsBatch(matchId);
     const rows = await this.repository.findAvailableInventoryRows(matchId);
     return this.mapper.toPublicLocalityList(rows);
   }

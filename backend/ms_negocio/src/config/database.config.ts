@@ -11,7 +11,7 @@ export function databaseOptions(env: Record<string, unknown>): DataSourceOptions
     database: String(env.DB_DATABASE),
     timezone: 'Z',
     entities: [join(__dirname, '..', '**', 'entities', '*.entity{.ts,.js}')],
-    migrations: [join(__dirname, '..', 'migrations', '*{.ts,.js}')],
+    migrations: [join(__dirname, '..', 'migrations', '!(*.spec).{ts,js}')],
     synchronize: false,
     migrationsRun: false,
     logging: false,

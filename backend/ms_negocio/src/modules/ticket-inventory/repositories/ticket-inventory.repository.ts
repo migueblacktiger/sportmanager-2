@@ -8,6 +8,10 @@ import { Venue } from '../../venues/entities/venue.entity';
 import { VenueLocality } from '../../venues/localities/entities/venue-locality.entity';
 import { MatchLocalityInventory } from '../entities/match-locality-inventory.entity';
 import { MatchTicketSale } from '../entities/match-ticket-sale.entity';
+import {
+  TicketReservation, TicketReservationStatus,
+} from '../entities/ticket-reservation.entity';
+import { TicketReservationItem } from '../entities/ticket-reservation-item.entity';
 
 export interface AvailableInventoryRow {
   matchId: number | string;
@@ -74,6 +78,24 @@ export class TicketInventoryUnitOfWork {
       .getCount();
   }
 
+  async findActiveReservedCount(inventoryId: number, now: Date): Promise<number> {
+    const row = await this.manager.getRepository(TicketReservationItem)
+      .createQueryBuilder('reservationItem')
+      .innerJoin(
+        TicketReservation,
+        'reservation',
+        'reservation.id = reservationItem.reservationId',
+      )
+      .select('COALESCE(SUM(reservationItem.quantity), 0)', 'reservedCount')
+      .where('reservationItem.inventoryId = :inventoryId', { inventoryId })
+      .andWhere('reservation.status = :status', {
+        status: TicketReservationStatus.PendingPayment,
+      })
+      .andWhere('reservation.expiresAt > :now', { now })
+      .getRawOne<{ reservedCount: number | string }>();
+    return Number(row?.reservedCount ?? 0);
+  }
+
   saveSale(sale: MatchTicketSale): Promise<MatchTicketSale> {
     return this.manager.getRepository(MatchTicketSale).save(sale);
   }
@@ -97,15 +119,46 @@ export class TicketInventoryRepository {
     return this.dataSource.getRepository(Match).findOneBy({ id });
   }
 
-  findAdminInventories(matchId: number): Promise<MatchLocalityInventory[]> {
-    return this.dataSource.getRepository(MatchLocalityInventory).find({
+  async findAdminInventories(
+    matchId: number,
+    now: Date = new Date(),
+  ): Promise<MatchLocalityInventory[]> {
+    const inventories = await this.dataSource.getRepository(MatchLocalityInventory).find({
       where: { matchId },
       relations: { locality: true },
       order: { localityId: 'ASC' },
     });
+    if (inventories.length === 0) return inventories;
+    const inventoryIds = inventories.map(inventory => inventory.id);
+    const rows = await this.dataSource.getRepository(TicketReservationItem)
+      .createQueryBuilder('reservationItem')
+      .innerJoin(
+        TicketReservation,
+        'reservation',
+        'reservation.id = reservationItem.reservationId',
+      )
+      .select('reservationItem.inventoryId', 'inventoryId')
+      .addSelect('SUM(reservationItem.quantity)', 'reservedCount')
+      .where('reservationItem.inventoryId IN (:...inventoryIds)', { inventoryIds })
+      .andWhere('reservation.status = :status', {
+        status: TicketReservationStatus.PendingPayment,
+      })
+      .andWhere('reservation.expiresAt > :now', { now })
+      .groupBy('reservationItem.inventoryId')
+      .getRawMany<{ inventoryId: number | string; reservedCount: number | string }>();
+    const activeCountByInventory = new Map(
+      rows.map(row => [Number(row.inventoryId), Number(row.reservedCount)]),
+    );
+    for (const inventory of inventories) {
+      inventory.reservedCount = activeCountByInventory.get(inventory.id) ?? 0;
+    }
+    return inventories;
   }
 
-  findAvailableInventoryRows(matchId?: number): Promise<AvailableInventoryRow[]> {
+  findAvailableInventoryRows(
+    matchId?: number,
+    now: Date = new Date(),
+  ): Promise<AvailableInventoryRow[]> {
     const query = this.dataSource.getRepository(MatchLocalityInventory)
       .createQueryBuilder('inventory')
       .innerJoin(Match, 'match', 'match.id = inventory.matchId')
@@ -121,7 +174,15 @@ export class TicketInventoryRepository {
       .addSelect('locality.name', 'localityName')
       .addSelect('inventory.capacityLimit', 'capacityLimit')
       .addSelect(
-        'inventory.capacityLimit - inventory.reservedCount - inventory.soldCount',
+        `inventory.capacityLimit - COALESCE((
+          SELECT SUM(reservationItem.quantity)
+          FROM ticket_reservation_items reservationItem
+          INNER JOIN ticket_reservations reservation
+            ON reservation.id = reservationItem.reservation_id
+          WHERE reservationItem.inventory_id = inventory.id
+            AND reservation.status = :pendingStatus
+            AND reservation.expires_at > :availabilityAsOf
+        ), 0) - inventory.soldCount`,
         'available',
       )
       .addSelect('inventory.priceCop', 'priceCop')
@@ -132,7 +193,19 @@ export class TicketInventoryRepository {
       .andWhere('locality.active = :active', { active: true })
       .andWhere('locality.capacity IS NOT NULL')
       .andWhere('inventory.capacityLimit <= locality.capacity')
-      .andWhere('inventory.capacityLimit > inventory.reservedCount + inventory.soldCount');
+      .andWhere(`inventory.capacityLimit > COALESCE((
+        SELECT SUM(reservationItem.quantity)
+        FROM ticket_reservation_items reservationItem
+        INNER JOIN ticket_reservations reservation
+          ON reservation.id = reservationItem.reservation_id
+        WHERE reservationItem.inventory_id = inventory.id
+          AND reservation.status = :pendingStatus
+          AND reservation.expires_at > :availabilityAsOf
+      ), 0) + inventory.soldCount`)
+      .setParameters({
+        pendingStatus: TicketReservationStatus.PendingPayment,
+        availabilityAsOf: now,
+      });
     if (matchId !== undefined) query.andWhere('match.id = :matchId', { matchId });
     return query
       .orderBy('match.scheduledAt', 'ASC')

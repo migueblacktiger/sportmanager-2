@@ -15,6 +15,7 @@ describe('TicketInventoryRepository public inventory queries', () => {
       addSelect: jest.fn().mockReturnThis(),
       where: jest.fn().mockReturnThis(),
       andWhere: jest.fn().mockReturnThis(),
+      setParameters: jest.fn().mockReturnThis(),
       orderBy: jest.fn().mockReturnThis(),
       addOrderBy: jest.fn().mockReturnThis(),
       getRawMany: jest.fn().mockResolvedValue([]),
@@ -69,8 +70,12 @@ describe('TicketInventoryRepository public inventory queries', () => {
       'inventory.capacityLimit <= locality.capacity',
     );
     expect(queryBuilder.andWhere).toHaveBeenCalledWith(
-      'inventory.capacityLimit > inventory.reservedCount + inventory.soldCount',
+      expect.stringContaining('reservation.expires_at > :availabilityAsOf'),
     );
+    expect(queryBuilder.setParameters).toHaveBeenCalledWith({
+      pendingStatus: 'PENDING_PAYMENT',
+      availabilityAsOf: expect.any(Date),
+    });
   });
 
   it('scopes the public locality query to the requested match', async () => {

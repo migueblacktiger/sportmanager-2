@@ -19,6 +19,7 @@ describe('TicketInventoryService', () => {
     findInventoryForUpdate: jest.Mock;
     findSaleForUpdate: jest.Mock;
     countConfiguredInventories: jest.Mock;
+    findActiveReservedCount: jest.Mock;
     saveSale: jest.Mock;
     saveInventory: jest.Mock;
   };
@@ -27,6 +28,10 @@ describe('TicketInventoryService', () => {
     findMatch: jest.Mock;
     findAdminInventories: jest.Mock;
     findAvailableInventoryRows: jest.Mock;
+  };
+  let reservations: {
+    expireDueReservationsBatch: jest.Mock;
+    expireDueReservationsForInventoryRows: jest.Mock;
   };
   let service: TicketInventoryService;
 
@@ -72,6 +77,7 @@ describe('TicketInventoryService', () => {
       findInventoryForUpdate: jest.fn().mockResolvedValue(null),
       findSaleForUpdate: jest.fn().mockResolvedValue(null),
       countConfiguredInventories: jest.fn().mockResolvedValue(1),
+      findActiveReservedCount: jest.fn().mockResolvedValue(0),
       saveSale: jest.fn().mockImplementation(async (sale: MatchTicketSale) => Object.assign(sale, {
         id: sale.id ?? 6,
         createdAt: new Date('2026-12-06T18:00:00.000Z'),
@@ -88,9 +94,14 @@ describe('TicketInventoryService', () => {
       findAdminInventories: jest.fn().mockResolvedValue([]),
       findAvailableInventoryRows: jest.fn().mockResolvedValue([]),
     };
+    reservations = {
+      expireDueReservationsBatch: jest.fn().mockResolvedValue(0),
+      expireDueReservationsForInventoryRows: jest.fn().mockResolvedValue(0),
+    };
     service = new TicketInventoryService(
       repository as unknown as TicketInventoryRepository,
       new TicketInventoryMapper(),
+      reservations as never,
     );
   });
 
@@ -209,6 +220,7 @@ describe('TicketInventoryService', () => {
   it('updates an existing match/locality inventory instead of creating duplicates', async () => {
     const existing = inventory({ reservedCount: 3, soldCount: 4 });
     unitOfWork.findInventoryForUpdate.mockResolvedValue(existing);
+    unitOfWork.findActiveReservedCount.mockResolvedValue(3);
 
     await expect(service.configureInventory(12, 8, {
       capacityLimit: 20,
@@ -225,6 +237,22 @@ describe('TicketInventoryService', () => {
     });
     expect(unitOfWork.saveInventory).toHaveBeenCalledTimes(1);
     expect(unitOfWork.saveInventory).toHaveBeenCalledWith(existing);
+    expect(reservations.expireDueReservationsForInventoryRows).toHaveBeenCalledWith(
+      12,
+      [8],
+    );
+  });
+
+  it('does not alter capacity if stored and active reservation counts differ', async () => {
+    unitOfWork.findInventoryForUpdate.mockResolvedValue(inventory({ reservedCount: 5 }));
+    unitOfWork.findActiveReservedCount.mockResolvedValue(4);
+
+    await expect(service.configureInventory(12, 8, {
+      capacityLimit: 20,
+      priceCop: '45000',
+    })).rejects.toThrow('contadores de reservas están siendo actualizados');
+
+    expect(unitOfWork.saveInventory).not.toHaveBeenCalled();
   });
 
   it('does not reduce an inventory quota below reserved plus sold entries', async () => {
@@ -232,6 +260,7 @@ describe('TicketInventoryService', () => {
       reservedCount: 10,
       soldCount: 5,
     }));
+    unitOfWork.findActiveReservedCount.mockResolvedValue(10);
 
     await expect(service.configureInventory(12, 8, {
       capacityLimit: 14,
@@ -303,6 +332,7 @@ describe('TicketInventoryService', () => {
       availableLocalitiesCount: 2,
       availableTicketsCount: 125,
     }]);
+    expect(reservations.expireDueReservationsBatch).toHaveBeenCalledWith();
   });
 
   it('returns public locality availability without administrative counters', async () => {
@@ -326,5 +356,6 @@ describe('TicketInventoryService', () => {
       priceCop: '45000',
     }]);
     expect(repository.findAvailableInventoryRows).toHaveBeenCalledWith(12);
+    expect(reservations.expireDueReservationsBatch).toHaveBeenCalledWith(12);
   });
 });

@@ -85,7 +85,11 @@ class BusinessPermissionsInitializerTest {
             "GET /negocio/me/profiles", "OwnProfiles",
             "PUT /negocio/me/profiles", "OwnProfiles",
             "GET /negocio/ticket-sales/matches", "TicketSale",
-            "GET /negocio/ticket-sales/matches/{matchId}/localities", "TicketSale"
+            "GET /negocio/ticket-sales/matches/{matchId}/localities", "TicketSale",
+            "POST /negocio/ticket-sales/matches/{matchId}/reservations", "TicketReservation",
+            "GET /negocio/me/ticket-reservations", "TicketReservation",
+            "GET /negocio/me/ticket-reservations/{reservationId}", "TicketReservation",
+            "PATCH /negocio/me/ticket-reservations/{reservationId}/cancel", "TicketReservation"
     );
 
     private PermissionRepository permissionRepository;
@@ -332,7 +336,7 @@ class BusinessPermissionsInitializerTest {
     }
 
     @Test
-    void userSeedGrantsOwnProfileAndTicketSaleReadsAndPreservesRevocation() {
+    void userSeedGrantsOwnProfileAndTicketPermissionsAndPreservesRevocation() {
         Role user = role(81L, AuthService.DEFAULT_ROLE);
         when(roleRepository.findByNameIgnoreCaseForUpdate(AuthService.DEFAULT_ROLE)).thenReturn(Optional.of(user));
         var arguments = new DefaultApplicationArguments("--seed-own-profile-permissions");
@@ -359,7 +363,7 @@ class BusinessPermissionsInitializerTest {
         assignments.remove(revokedTicketSale);
         initializer.run(arguments);
         assertEquals(EXPECTED_USER_PERMISSIONS.size(), permissions.size());
-        assertEquals(2, assignments.size());
+        assertEquals(6, assignments.size());
         assertFalse(assignments.containsKey(revokedProfile));
         assertFalse(assignments.containsKey(revokedTicketSale));
         assertTrue(assignments.containsKey(retainedProfile));
@@ -368,7 +372,7 @@ class BusinessPermissionsInitializerTest {
     }
 
     @Test
-    void ticketInventoryAndSalePermissionsAreAssignedOnlyToTheirIntendedRoles() {
+    void ticketPermissionsAreAssignedOnlyToTheirIntendedRoles() {
         Role user = role(81L, AuthService.DEFAULT_ROLE);
         when(roleRepository.findByNameIgnoreCaseForUpdate(AuthService.DEFAULT_ROLE)).thenReturn(Optional.of(user));
         var arguments = new DefaultApplicationArguments(
@@ -390,7 +394,6 @@ class BusinessPermissionsInitializerTest {
                     assertFalse(assignments.containsKey(pair(user.getId(), permission.getId())));
                 });
         EXPECTED_USER_PERMISSIONS.keySet().stream()
-                .filter(key -> key.contains("/ticket-sales/"))
                 .forEach(key -> {
                     Permission permission = permissions.get(key);
                     assertTrue(assignments.containsKey(pair(user.getId(), permission.getId())));
