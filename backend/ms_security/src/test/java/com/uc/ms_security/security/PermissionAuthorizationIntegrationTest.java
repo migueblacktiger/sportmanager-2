@@ -2,21 +2,28 @@ package com.uc.ms_security.security;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
+
+import javax.imageio.ImageIO;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -478,6 +485,47 @@ class PermissionAuthorizationIntegrationTest {
 
         org.junit.jupiter.api.Assertions.assertTrue(profileRepository.existsByUserId(owner.userId()));
         org.junit.jupiter.api.Assertions.assertFalse(profileRepository.existsByUserId(otherUser.userId()));
+    }
+
+    @Test
+    void profilePhotoCrudIsAvailableOnlyThroughTheAuthenticatedUsersOwnRoute() throws Exception {
+        Fixture owner = fixture(List.of(), LocalDateTime.now().plusHours(1));
+        Fixture anotherUser = fixture(List.of(), LocalDateTime.now().plusHours(1));
+        byte[] png = validPng();
+
+        authorizedGet("/api/users/me/photo", owner.token())
+                .andExpect(status().isNotFound());
+
+        MockMultipartFile photo = new MockMultipartFile("photo", "avatar.png", "image/png", png);
+        mockMvc.perform(multipart("/api/users/me/photo")
+                        .file(photo)
+                        .with(request -> {
+                            request.setMethod("PUT");
+                            return request;
+                        })
+                        .header("Authorization", "Bearer " + owner.token()))
+                .andExpect(status().isNoContent());
+
+        authorizedGet("/api/users/me/photo", owner.token())
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content()
+                        .contentType(MediaType.IMAGE_PNG))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content().bytes(png));
+        authorizedGet("/api/users/me/photo", anotherUser.token())
+                .andExpect(status().isNotFound());
+
+        mockMvc.perform(delete("/api/users/me/photo")
+                        .header("Authorization", "Bearer " + owner.token()))
+                .andExpect(status().isNoContent());
+        authorizedGet("/api/users/me/photo", owner.token())
+                .andExpect(status().isNotFound());
+    }
+
+    private byte[] validPng() throws IOException {
+        BufferedImage image = new BufferedImage(2, 2, BufferedImage.TYPE_INT_RGB);
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
+        ImageIO.write(image, "png", output);
+        return output.toByteArray();
     }
 
     @Test

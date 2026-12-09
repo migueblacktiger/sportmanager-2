@@ -1,8 +1,9 @@
 # SportManager - ms_negocio
 
 Proyecto NestJS independiente, basado en el ms_cinema del profesor. Requiere
-Node.js 24 o superior y MySQL. No contiene entidades deportivas, CRUD ni
-migraciones ejecutables; no se ha creado ni modificado ninguna base de datos.
+Node.js 24 o superior y MySQL. Incluye módulos deportivos y migraciones TypeORM;
+consulta la [guía de migraciones](../../GUIA_MIGRACIONES_MODULOS.md) antes de
+preparar la base de negocio.
 
 ## Estructura
 
@@ -13,10 +14,11 @@ migraciones ejecutables; no se ha creado ni modificado ninguna base de datos.
 - `src/config`: validacion de entorno, opciones MySQL compartidas y DatabaseModule.
 - `src/common`: CommonModule registra SecurityGuard global via APP_GUARD,
   decorador Public y contratos de validacion remota.
-- `src/migrations`: reservado para migraciones con timestamp, MigrationInterface,
-  QueryRunner, up y down, como el profesor. Esta vacio de migraciones ejecutables.
-- `src/modules`: instrucciones para crear cada funcionalidad con DTO, entity,
-  mapper, repository, service, controller y module cuando se disene el dominio.
+- `src/migrations`: migraciones TypeORM con timestamp, `MigrationInterface`,
+  `QueryRunner`, `up` y `down`; se ejecutan explícitamente con los scripts
+  `migration:*`.
+- `src/modules`: módulos deportivos organizados por funcionalidad, con sus
+  entidades, servicios, controladores y documentación.
 - `typeorm.config.ts`: DataSource independiente para la CLI de migraciones.
 
 Se mantienen las versiones principales del ejemplo y su configuracion TypeScript
@@ -62,9 +64,9 @@ esta tarea no las ejecuta. Nunca configurar DB_DATABASE con la base de ms_securi
 El arranque abre conexion MySQL, pero no crea tablas ni aplica migraciones.
 La compilacion, typecheck y las pruebas unitarias no necesitan MySQL ni ms_security.
 
-## Autorizacion remota
+## Autorización remota
 
-Toda futura ruta queda protegida salvo Public. El guard reenvia exactamente
+Las rutas protegidas (salvo las marcadas `@Public`) usan el guard, que reenvía exactamente
 el mismo encabezado Bearer recibido a:
 
 `POST ${MS_SECURITY}/api/internal/security/permissions-validation`
@@ -84,12 +86,13 @@ No se recibe userId ni se decodifica JWT localmente: ms_security valida la sesio
 - Timeout, fallo de red, redireccion, 5xx, estado inesperado o JSON invalido: 503;
   no se ejecuta la operacion. No hay reintentos ni cache de decisiones.
 
-El unico endpoint inicial es GET http://localhost:3001/negocio, publico,
-con respuesta `{"service":"ms_negocio"}`. No hay aun endpoints deportivos ni
-permisos nuevos; sus rutas se registraran y asignaran en seguridad cuando se
-implementen las historias, sin modificar automaticamente su catalogo.
+`GET http://localhost:3001/negocio` es un endpoint público de identificación del
+servicio y responde `{"service":"ms_negocio"}`. Los endpoints deportivos están
+documentados en los README de sus módulos y requieren sesión y permisos en
+`ms_security`; consulta el README raíz para el procedimiento de registro del
+catálogo de permisos.
 
-## Migraciones futuras (no ejecutadas en esta tarea)
+## Migraciones
 
 ```powershell
 npm run migration:create -- src/migrations/Nombre
@@ -100,8 +103,10 @@ npm run migration:revert
 ```
 
 `generate`, `show`, `run` y `revert` requieren conexion a la base configurada.
-Revisar las migraciones generadas antes de ejecutarlas. No hay migracion inicial
-ni scripts de seed; no ejecutar migraciones hasta aprobar el modelo deportivo.
+Revisa el estado con `npm run migration:show` y valida las migraciones antes de
+ejecutarlas. El inventario actual, las dependencias y el procedimiento de
+despliegue están descritos en la
+[guía de migraciones](../../GUIA_MIGRACIONES_MODULOS.md).
 
 ## Perfiles propios
 

@@ -9,7 +9,7 @@ export class CompetitionsManagementComponent implements OnInit, OnChanges {
  @Input() initialSection: Section = 'phases';
  private api=inject(CompetitionsApiService);
  section:Section='phases'; tournaments:any[]=[];teams:any[]=[];players:any[]=[];venues:any[]=[];registrations:any[]=[]; phases:any[]=[];groups:any[]=[];groupTeams:any[]=[];phaseAssignedTeamIds:number[]=[];finals:any[]=[];matches:any[]=[];annotations:any[]=[];eligiblePlayers:any[]=[];overviewData:any=null;
- tournamentId:number|null=null;selectedPhaseId:number|null=null;selectedGroupId:number|null=null;selectedMatchId:number|null=null;loading=false;saving=false;resultExists=false;phasesLoadFailed=false;error='';success='';
+ tournamentId:number|null=null;selectedPhaseId:number|null=null;selectedGroupId:number|null=null;selectedMatchId:number|null=null;loading=false;saving=false;resultExists=false;phasesLoadFailed=false;expandedScorerId:number|null=null;error='';success='';
  phaseForm={id:null as number|null,name:'',type:'groups',order:1};groupForm={id:null as number|null,name:''};finalForm={id:null as number|null,name:'',order:1};
  matchForm={id:null as number|null,phaseId:null as number|null,homeTeamId:null as number|null,awayTeamId:null as number|null,scheduledAt:'',venueId:null as number|null};
  resultForm={homeScore:0,awayScore:0,finalize:false};annotationForm={id:null as number|null,playerId:null as number|null,teamId:null as number|null,minute:null as number|null,points:1,description:''};
@@ -42,5 +42,23 @@ export class CompetitionsManagementComponent implements OnInit, OnChanges {
  withNotification(label:string,notification:any){if(!notification)return label;if(notification.skipped)return `${label} El envío de notificaciones está omitido: ${notification.reason||'servicio de correo no configurado'}.`;return `${label} Notificaciones: ${notification.sent??0} enviadas de ${notification.recipients??0}; ${notification.failed??0} fallidas.`;}
  toLocalDateTime(value:string){const date=new Date(value);const local=new Date(date.getTime()-date.getTimezoneOffset()*60000);return local.toISOString().slice(0,16);}
  contractCoversMatch(contract:any,scheduledAt:string){const date=new Date(scheduledAt);const day=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Bogota',year:'numeric',month:'2-digit',day:'2-digit'}).format(date);const start=String(contract.startDate??'').slice(0,10);const end=String(contract.endDate??'').slice(0,10);const finished=contract.finishedAt?new Date(contract.finishedAt).getTime():null;return !!start&&!!end&&start<=day&&day<=end&&(finished===null||date.getTime()<=finished);}
+ get annotationSummaries(){
+  const groups=new Map<number,{playerId:number;playerName:string;teamNames:string[];annotations:any[];minutes:string[];totalPoints:number}>();
+  const chronological=[...this.annotations].sort((a,b)=>{
+   const aTime=new Date(a.createdAt).getTime();const bTime=new Date(b.createdAt).getTime();
+   return (Number.isFinite(aTime)?aTime:0)-(Number.isFinite(bTime)?bTime:0)||(Number(a.id)||0)-(Number(b.id)||0);
+  });
+  for(const annotation of chronological){
+   const playerId=Number(annotation.playerId);
+   let summary=groups.get(playerId);
+   if(!summary){summary={playerId,playerName:annotation.playerName,teamNames:[],annotations:[],minutes:[],totalPoints:0};groups.set(playerId,summary);}
+   if(annotation.teamName&&!summary.teamNames.includes(annotation.teamName))summary.teamNames.push(annotation.teamName);
+   summary.annotations.push(annotation);
+   summary.minutes.push(annotation.minute==null?'—':`${annotation.minute}'`);
+   summary.totalPoints+=Number(annotation.points)||0;
+  }
+  return Array.from(groups.values());
+ }
+ toggleAnnotationEvents(playerId:number){this.expandedScorerId=this.expandedScorerId===playerId?null:playerId;}
  fail(e:any){const m=e?.error?.message;this.error=Array.isArray(m)?m.join(' · '):typeof m==='string'?m:'No se pudo completar la operación. Verifica conexión, permisos y datos requeridos.';this.loading=false;this.saving=false;}
 }

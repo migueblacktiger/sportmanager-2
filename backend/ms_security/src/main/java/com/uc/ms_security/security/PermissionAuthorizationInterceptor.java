@@ -14,6 +14,7 @@ import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.util.pattern.PathPattern;
 
 import com.uc.ms_security.entity.Session;
+import com.uc.ms_security.controller.ChatDirectoryController;
 import com.uc.ms_security.service.AuthService;
 import com.uc.ms_security.service.PermissionAuthorizationService;
 
@@ -55,6 +56,16 @@ public class PermissionAuthorizationInterceptor implements HandlerInterceptor {
         Session session = authService.findValidSession(bearerToken(request));
         Long authenticatedUserId = session.getUser().getId();
         request.setAttribute(RequestUserContext.USER_ID_ATTRIBUTE, authenticatedUserId);
+        if ("POST".equalsIgnoreCase(method) && (ChatDirectoryController.LOOKUP_PATH.equals(path)
+                || ChatDirectoryController.ACCOUNT_STATUS_PATH.equals(path)
+                || ChatDirectoryController.PEER_NAMES_PATH.equals(path)
+                || ChatDirectoryController.PEER_PHOTO_PATH.equals(path))) {
+            if (!Boolean.TRUE.equals(request.getAttribute(ChatDirectoryAccessInterceptor.AUTHENTICATED_ATTRIBUTE))) {
+                throw forbidden();
+            }
+            if (!session.getUser().isEnabled()) throw unauthorized();
+            return true;
+        }
         if (("POST".equalsIgnoreCase(method)
                 && "/api/internal/security/permissions-validation".equals(path))
                 || isSessionEndpoint(path, method) || isOwnTwoFactorRequest(path, method)) {
@@ -125,7 +136,9 @@ public class PermissionAuthorizationInterceptor implements HandlerInterceptor {
     private static boolean isOwnUserOperation(String path, String method) {
         return ("GET".equalsIgnoreCase(method) && "/api/users/me/detail".equals(path))
                 || ("PUT".equalsIgnoreCase(method) && "/api/users/me".equals(path))
-                || ("PUT".equalsIgnoreCase(method) && "/api/users/me/profile".equals(path));
+                || ("PUT".equalsIgnoreCase(method) && "/api/users/me/profile".equals(path))
+                || (Set.of("GET", "PUT", "DELETE").contains(method.toUpperCase())
+                    && "/api/users/me/photo".equals(path));
     }
 
     private static boolean isDisabledSessionMutation(String path, String method) {

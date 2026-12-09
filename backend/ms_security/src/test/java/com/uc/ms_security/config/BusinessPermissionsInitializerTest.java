@@ -5,8 +5,10 @@ import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -21,7 +23,7 @@ import com.uc.ms_security.repository.RoleRepository;
 import com.uc.ms_security.service.AuthService;
 
 class BusinessPermissionsInitializerTest {
-    private static final int CURRENT_CATALOG_SIZE = 102;
+    private static final int CURRENT_CATALOG_SIZE = 136;
     private static final Map<String, String> EXPECTED = Map.ofEntries(
             Map.entry("POST /negocio/sports", "Sport"),
             Map.entry("GET /negocio/sports", "Sport"),
@@ -60,6 +62,10 @@ class BusinessPermissionsInitializerTest {
             Map.entry("GET /negocio/tournaments/{id}", "Tournament"),
             Map.entry("PATCH /negocio/tournaments/{id}", "Tournament"),
             Map.entry("DELETE /negocio/tournaments/{id}", "Tournament"),
+            Map.entry("POST /negocio/tournaments/{tournamentId}/registrations", "TournamentRegistration"),
+            Map.entry("GET /negocio/tournaments/{tournamentId}/registrations", "TournamentRegistration"),
+            Map.entry("GET /negocio/teams/{teamId}/registrations", "TournamentRegistration"),
+            Map.entry("DELETE /negocio/tournaments/{tournamentId}/registrations/{teamId}", "TournamentRegistration"),
             Map.entry("POST /negocio/matches/{matchId}/audiences/tickets", "MatchAudience"),
             Map.entry("GET /negocio/matches/{matchId}/audiences/tickets", "MatchAudience"),
             Map.entry("DELETE /negocio/matches/{matchId}/audiences/tickets/{fanId}", "MatchAudience"),
@@ -71,6 +77,36 @@ class BusinessPermissionsInitializerTest {
                     "PUT /negocio/matches/{matchId}/ticket-localities/{localityId}",
                     "MatchTicketInventory"),
             Map.entry("GET /negocio/matches/{matchId}/ticket-localities", "MatchTicketInventory"),
+            Map.entry("POST /negocio/tournaments/{tournamentId}/matches/{matchId}/tracking", "MatchTracking"),
+            Map.entry("GET /negocio/tournaments/{tournamentId}/matches/{matchId}/tracking", "MatchTracking"),
+            Map.entry("GET /negocio/tournaments/{tournamentId}/matches/{matchId}/tracking/eligible-players", "MatchTracking"),
+            Map.entry("PUT /negocio/tournaments/{tournamentId}/matches/{matchId}/tracking/participants", "MatchTracking"),
+            Map.entry("PUT /negocio/tournaments/{tournamentId}/matches/{matchId}/tracking/ball", "MatchTracking"),
+            Map.entry("POST /negocio/tournaments/{tournamentId}/matches/{matchId}/tracking/positions", "MatchTracking"),
+            Map.entry("GET /negocio/tournaments/{tournamentId}/matches/{matchId}/tracking/positions", "MatchTracking"),
+            Map.entry("GET /negocio/tournaments/{tournamentId}/matches/{matchId}/tracking/stream", "MatchTracking"),
+            Map.entry("PATCH /negocio/tournaments/{tournamentId}/matches/{matchId}/tracking/finish", "MatchTracking"),
+            Map.entry("POST /negocio/fans/{fanId}/payment-methods", "PaymentMethod"),
+            Map.entry("GET /negocio/fans/{fanId}/payment-methods", "PaymentMethod"),
+            Map.entry("GET /negocio/fans/{fanId}/payment-methods/{id}", "PaymentMethod"),
+            Map.entry("PATCH /negocio/fans/{fanId}/payment-methods/{id}", "PaymentMethod"),
+            Map.entry("DELETE /negocio/fans/{fanId}/payment-methods/{id}", "PaymentMethod"),
+            Map.entry("GET /negocio/betting/matches", "MatchBetting"),
+            Map.entry("POST /negocio/matches/{matchId}/betting", "MatchBetting"),
+            Map.entry("GET /negocio/matches/{matchId}/betting", "MatchBetting"),
+            Map.entry("PATCH /negocio/matches/{matchId}/betting", "MatchBetting"),
+            Map.entry("GET /negocio/matches/{matchId}/bets", "MatchBetting"),
+            Map.entry("POST /negocio/fans/{fanId}/bets", "Bet"),
+            Map.entry("GET /negocio/fans/{fanId}/bets", "Bet"),
+            Map.entry("GET /negocio/fans/{fanId}/bets/{id}", "Bet"),
+            Map.entry("PATCH /negocio/fans/{fanId}/bets/{id}", "Bet"),
+            Map.entry("GET /negocio/fans/{fanId}/bet-settlements", "BetSettlement"),
+            Map.entry("GET /negocio/fans/{fanId}/bets/{id}/settlement", "BetSettlement"),
+            Map.entry("PATCH /negocio/fans/{fanId}/bets/{id}/cancel", "BetSettlement"),
+            Map.entry("GET /negocio/fans/{fanId}/bet-notifications", "BetNotification"),
+            Map.entry("PATCH /negocio/fans/{fanId}/bet-notifications/{id}/read", "BetNotification"),
+            Map.entry("GET /negocio/matches/{matchId}/bets/settlements", "BetSettlement"),
+            Map.entry("POST /negocio/matches/{matchId}/bets/settlement", "BetSettlement"),
             Map.entry("POST /negocio/tournaments/{tournamentId}/venues", "TournamentVenue"),
             Map.entry("GET /negocio/tournaments/{tournamentId}/venues", "TournamentVenue"),
             Map.entry("GET /negocio/venues/{venueId}/tournaments", "TournamentVenue"),
@@ -411,6 +447,132 @@ class BusinessPermissionsInitializerTest {
     void ownProfileSeedRejectsAFlagWithValue() {
         assertThrows(IllegalArgumentException.class,
                 () -> initializer.run(new DefaultApplicationArguments("--seed-own-profile-permissions=false")));
+        verifyNoInteractions(permissionRepository, roleRepository, rolePermissionRepository);
+    }
+
+    @Test
+    void teamFollowSeedRegistersOnlyItsFivePermissionsWithTheExpectedRoles() {
+        Role user = role(81L, AuthService.DEFAULT_ROLE);
+        when(roleRepository.findByNameIgnoreCaseForUpdate(AuthService.DEFAULT_ROLE)).thenReturn(Optional.of(user));
+        Set<String> userRoutes = Set.of(
+                "GET /negocio/me/team-follows/available-teams",
+                "GET /negocio/me/team-follows",
+                "PUT /negocio/me/team-follows/{teamId}",
+                "DELETE /negocio/me/team-follows/{teamId}");
+        String adminRoute = "GET /negocio/teams/{teamId}/followers";
+
+        var arguments = new DefaultApplicationArguments("--seed-team-follow-permissions");
+        initializer.run(arguments);
+        assertEquals(5, permissions.size());
+        assertEquals(5, assignments.size());
+        userRoutes.forEach(route -> {
+            var permission = permissions.get(route);
+            assertEquals("HinchaTeamFollow", permission.getModel());
+            assertTrue(assignments.containsKey(pair(user.getId(), permission.getId())));
+        });
+        var adminPermission = permissions.get(adminRoute);
+        assertEquals("HinchaTeamFollow", adminPermission.getModel());
+        assertTrue(assignments.containsKey(pair(administrator.getId(), adminPermission.getId())));
+        assertFalse(assignments.containsKey(pair(user.getId(), adminPermission.getId())));
+
+        clearInvocations(permissionRepository, rolePermissionRepository);
+        initializer.run(arguments);
+        assertEquals(5, permissions.size());
+        assertEquals(5, assignments.size());
+        verify(permissionRepository, never()).save(any(Permission.class));
+        verifyNoInteractions(rolePermissionRepository);
+    }
+
+    @Test
+    void teamFollowSeedKeepsRevocationsAndExistingAssignments() {
+        Role user = role(81L, AuthService.DEFAULT_ROLE);
+        when(roleRepository.findByNameIgnoreCaseForUpdate(AuthService.DEFAULT_ROLE)).thenReturn(Optional.of(user));
+        var own = existing("GET /negocio/me/team-follows", "ExistingModel");
+        var admin = existing("GET /negocio/teams/{teamId}/followers", "HinchaTeamFollow");
+        var adminTeams = existing("DELETE /negocio/teams/{id}", "Team");
+        var existingGrant = grant(administrator, adminTeams);
+
+        initializer.run(new DefaultApplicationArguments("--seed-team-follow-permissions"));
+
+        assertEquals(6, permissions.size());
+        assertEquals(4, assignments.size());
+        assertFalse(assignments.containsKey(pair(user.getId(), own.getId())));
+        assertFalse(assignments.containsKey(pair(administrator.getId(), admin.getId())));
+        assertFalse(assignments.containsKey(pair(user.getId(), adminTeams.getId())));
+        assertSame(own, permissions.get("GET /negocio/me/team-follows"));
+        assertSame(admin, permissions.get("GET /negocio/teams/{teamId}/followers"));
+        assertSame(existingGrant, assignments.get(pair(administrator.getId(), adminTeams.getId())));
+    }
+
+    @Test
+    void teamFollowSeedRejectsAFlagWithValue() {
+        assertThrows(IllegalArgumentException.class,
+                () -> initializer.run(new DefaultApplicationArguments("--seed-team-follow-permissions=false")));
+        verifyNoInteractions(permissionRepository, roleRepository, rolePermissionRepository);
+    }
+
+    @Test
+    void directChatSeedGrantsOnlyItsSixHttpPermissionsAndPreservesRevocation() {
+        var user = role(81L, AuthService.DEFAULT_ROLE);
+        when(roleRepository.findByNameIgnoreCaseForUpdate(AuthService.DEFAULT_ROLE)).thenReturn(Optional.of(user));
+        var args = new DefaultApplicationArguments("--seed-direct-chat-permissions");
+        var expected = Map.of(
+                "POST /comunicacion/me/chat/conversations", "DirectChat",
+                "GET /comunicacion/me/chat/conversations", "DirectChat",
+                "GET /comunicacion/me/chat/conversations/{conversationId}/messages", "DirectChat",
+                "POST /comunicacion/me/chat/socket-ticket", "DirectChat",
+                "PUT /comunicacion/me/chat/conversations/{conversationId}/read", "DirectChat",
+                "GET /comunicacion/me/chat/conversations/{conversationId}/peer-photo", "DirectChat");
+
+        initializer.run(args);
+        assertEquals(6, permissions.size());
+        assertEquals(6, assignments.size());
+        assertEquals(expected, permissionModels(expected));
+        for (var permission : permissions.values()) {
+            assertTrue(assignments.containsKey(pair(user.getId(), permission.getId())));
+        }
+
+        var revoked = pair(user.getId(), permissions.get("POST /comunicacion/me/chat/conversations").getId());
+        assignments.remove(revoked);
+        var remaining = new LinkedHashMap<>(assignments);
+        clearInvocations(permissionRepository, rolePermissionRepository);
+        initializer.run(args);
+        assertEquals(remaining, assignments);
+        assertEquals(expected, permissionModels(expected));
+        verify(permissionRepository, never()).save(any(Permission.class));
+        verifyNoInteractions(rolePermissionRepository);
+        verify(roleRepository, never()).findByNameIgnoreCaseForUpdate(AuthService.ADMIN_ROLE);
+    }
+
+    @Test
+    void directChatInboxUpgradeCreatesOnlyTheTwoNewGrants() {
+        var user = role(81L, AuthService.DEFAULT_ROLE);
+        when(roleRepository.findByNameIgnoreCaseForUpdate(AuthService.DEFAULT_ROLE)).thenReturn(Optional.of(user));
+        var revoked = existing("POST /comunicacion/me/chat/conversations", "DirectChat");
+        var list = existing("GET /comunicacion/me/chat/conversations", "DirectChat");
+        var history = existing("GET /comunicacion/me/chat/conversations/{conversationId}/messages", "DirectChat");
+        var listGrant = grant(user, list);
+        var historyGrant = grant(user, history);
+        var ticket = existing("POST /comunicacion/me/chat/socket-ticket", "DirectChat");
+
+        initializer.run(new DefaultApplicationArguments("--seed-direct-chat-permissions"));
+
+        for (String route : List.of("PUT /comunicacion/me/chat/conversations/{conversationId}/read",
+                "GET /comunicacion/me/chat/conversations/{conversationId}/peer-photo")) {
+            assertTrue(assignments.containsKey(pair(user.getId(), permissions.get(route).getId())));
+        }
+        assertFalse(assignments.containsKey(pair(user.getId(), ticket.getId())));
+        assertFalse(assignments.containsKey(pair(user.getId(), revoked.getId())));
+        assertSame(listGrant, assignments.get(pair(user.getId(), list.getId())));
+        assertSame(historyGrant, assignments.get(pair(user.getId(), history.getId())));
+        verify(permissionRepository, times(2)).save(any(Permission.class));
+        verify(rolePermissionRepository, times(2)).save(any(RolePermission.class));
+    }
+
+    @Test
+    void directChatSeedRejectsAFlagWithValue() {
+        assertThrows(IllegalArgumentException.class,
+                () -> initializer.run(new DefaultApplicationArguments("--seed-direct-chat-permissions=false")));
         verifyNoInteractions(permissionRepository, roleRepository, rolePermissionRepository);
     }
 

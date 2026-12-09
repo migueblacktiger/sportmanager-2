@@ -1,0 +1,25 @@
+<section aria-labelledby="team-followers-title">
+  <header class="page-heading"><div><h1 id="team-followers-title">Seguidores de equipos</h1></div></header>
+
+  <div class="panel follow-panel followers-panel">
+    <form class="team-query" (ngSubmit)="load()" novalidate>
+      <div class="form-field">
+        <label for="followers-team-id">ID del equipo</label>
+        <input id="followers-team-id" name="teamId" type="number" min="1" max="2147483647" step="1" required
+          [(ngModel)]="teamId" [disabled]="loading" aria-describedby="followers-team-id-help">
+        <p id="followers-team-id-help">El ID aparece junto al nombre en la pantalla Equipos.</p>
+      </div>
+      <button type="submit" class="btn btn-primary" [disabled]="loading">{{ loading ? 'Consultando…' : 'Consultar seguidores' }}</button>
+    </form>
+
+    <p *ngIf="loading" role="status">Cargando seguidores…</p>
+    <p *ngIf="error" class="feedback error" role="alert">{{ error }}</p>
+    <section *ngIf="result as current" aria-labelledby="followers-results-title">
+      <h2 id="followers-results-title">Seguidores del equipo {{ current.teamId }}</h2>
+      <p *ngIf="!current.followers.length" class="empty-state" role="status">Este equipo todavía no tiene seguidores.</p>
+      <ul *ngIf="current.followers.length" class="team-list">
+        <li *ngFor="let follower of current.followers" class="team-row">ID de hincha {{ follower.hinchaUserId }}</li>
+      </ul>
+    </section>
+  </div>
+</section>

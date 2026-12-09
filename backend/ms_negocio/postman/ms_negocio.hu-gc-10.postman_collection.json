@@ -1,0 +1,470 @@
+{
+  "info": {
+    "name": "ms_negocio - HU-GC-10 Metodos de pago",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3001"
+    },
+    {
+      "key": "token",
+      "value": ""
+    },
+    {
+      "key": "fanId",
+      "value": "1"
+    },
+    {
+      "key": "otherFanId",
+      "value": "2"
+    },
+    {
+      "key": "paymentMethodId",
+      "value": "1"
+    }
+  ],
+  "item": [
+    {
+      "name": "Registrar tarjeta de credito",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/negocio/fans/{{fanId}}/payment-methods",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "negocio",
+            "fans",
+            "{{fanId}}",
+            "payment-methods"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"type\": \"credit_card\",\n  \"alias\": \"Personal\",\n  \"holderName\": \"Ana Perez\",\n  \"brand\": \"visa\",\n  \"lastDigits\": \"4242\",\n  \"expirationMonth\": 12,\n  \"expirationYear\": 2030\n}"
+        }
+      }
+    },
+    {
+      "name": "Registrar tarjeta debito (predeterminada)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/negocio/fans/{{fanId}}/payment-methods",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "negocio",
+            "fans",
+            "{{fanId}}",
+            "payment-methods"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"type\": \"debit_card\",\n  \"holderName\": \"Ana Perez\",\n  \"brand\": \"mastercard\",\n  \"lastDigits\": \"1111\",\n  \"expirationMonth\": 6,\n  \"expirationYear\": 2031,\n  \"isDefault\": true\n}"
+        }
+      }
+    },
+    {
+      "name": "Registrar cuenta bancaria",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/negocio/fans/{{fanId}}/payment-methods",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "negocio",
+            "fans",
+            "{{fanId}}",
+            "payment-methods"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"type\": \"bank_account\",\n  \"holderName\": \"Ana Perez\",\n  \"bankName\": \"Bancolombia\",\n  \"accountType\": \"savings\",\n  \"lastDigits\": \"0099\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Registrar billetera digital",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/negocio/fans/{{fanId}}/payment-methods",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "negocio",
+            "fans",
+            "{{fanId}}",
+            "payment-methods"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"type\": \"digital_wallet\",\n  \"holderName\": \"Ana Perez\",\n  \"walletProvider\": \"Nequi\",\n  \"phoneNumber\": \"3001234567\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Listar metodos del aficionado",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/negocio/fans/{{fanId}}/payment-methods",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "negocio",
+            "fans",
+            "{{fanId}}",
+            "payment-methods"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Listar solo activos",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/negocio/fans/{{fanId}}/payment-methods?status=active",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "negocio",
+            "fans",
+            "{{fanId}}",
+            "payment-methods"
+          ],
+          "query": [
+            {
+              "key": "status",
+              "value": "active"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Listar solo desactivados",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/negocio/fans/{{fanId}}/payment-methods?status=inactive",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "negocio",
+            "fans",
+            "{{fanId}}",
+            "payment-methods"
+          ],
+          "query": [
+            {
+              "key": "status",
+              "value": "inactive"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Detalle",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/negocio/fans/{{fanId}}/payment-methods/{{paymentMethodId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "negocio",
+            "fans",
+            "{{fanId}}",
+            "payment-methods",
+            "{{paymentMethodId}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Actualizar (alias, vencimiento, predeterminado)",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/negocio/fans/{{fanId}}/payment-methods/{{paymentMethodId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "negocio",
+            "fans",
+            "{{fanId}}",
+            "payment-methods",
+            "{{paymentMethodId}}"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"alias\": \"Viajes\",\n  \"expirationYear\": 2032,\n  \"isDefault\": true\n}"
+        }
+      }
+    },
+    {
+      "name": "Desactivar (eliminar)",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/negocio/fans/{{fanId}}/payment-methods/{{paymentMethodId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "negocio",
+            "fans",
+            "{{fanId}}",
+            "payment-methods",
+            "{{paymentMethodId}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "ERROR 400 - faltan datos del tipo",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/negocio/fans/{{fanId}}/payment-methods",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "negocio",
+            "fans",
+            "{{fanId}}",
+            "payment-methods"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"type\": \"credit_card\",\n  \"holderName\": \"Ana Perez\"\n}"
+        }
+      }
+    },
+    {
+      "name": "ERROR 400 - dato sensible no admitido",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/negocio/fans/{{fanId}}/payment-methods",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "negocio",
+            "fans",
+            "{{fanId}}",
+            "payment-methods"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"type\": \"credit_card\",\n  \"holderName\": \"Ana Perez\",\n  \"brand\": \"visa\",\n  \"lastDigits\": \"4242\",\n  \"expirationMonth\": 12,\n  \"expirationYear\": 2030,\n  \"cardNumber\": \"4242424242424242\",\n  \"cvv\": \"123\"\n}"
+        }
+      }
+    },
+    {
+      "name": "ERROR 403 - metodo de otro aficionado",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/negocio/fans/{{otherFanId}}/payment-methods/{{paymentMethodId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "negocio",
+            "fans",
+            "{{otherFanId}}",
+            "payment-methods",
+            "{{paymentMethodId}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "ERROR 404 - aficionado no registrado",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/negocio/fans/999999/payment-methods",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "negocio",
+            "fans",
+            "999999",
+            "payment-methods"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"type\": \"digital_wallet\",\n  \"holderName\": \"Ana\",\n  \"walletProvider\": \"Nequi\",\n  \"phoneNumber\": \"3001234567\"\n}"
+        }
+      }
+    }
+  ]
+}

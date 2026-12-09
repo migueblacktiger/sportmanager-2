@@ -2,14 +2,19 @@
 
 Proyecto con **backend** (Spring Boot, `backend/ms_security`) y **frontend** (Angular 20, `frontend`).
 
+Consulta la [guía de migraciones](./GUIA_MIGRACIONES_MODULOS.md) para preparar
+la base de `ms_negocio` para competencias, seguimiento, pagos y apuestas.
+
 ## 1. Backend (puerto 8181)
 
 Requisitos: Java 25, MySQL con una base `security_ms_db` (o la que indiques en `DB_URL`).
+Para la configuración local, copia `backend/ms_security/.env.example` a
+`backend/ms_security/.env`, completa `DB_PASSWORD` y `JWT_SECRET` y ejecuta
+Spring desde `backend/ms_security`; el archivo local se carga automáticamente y
+está excluido de Git.
 
 ```bash
 cd backend/ms_security
-export DB_PASSWORD=tu_clave_mysql        # obligatoria
-# opcionales: DB_URL, DB_USERNAME, CORS_ORIGINS (por defecto http://localhost:4200)
 ./mvnw spring-boot:run
 ```
 
@@ -34,13 +39,35 @@ asignación actual aunque esté revocada. Para conceder un permiso preexistente
 o restaurar uno revocado intencionalmente, asígnalo al rol `Usuario` mediante
 la gestión administrativa de permisos.
 
-### Preparar permisos administrativos de negocio (HU-GD-01 a HU-GD-05)
+### Habilitar los permisos de equipos seguidos (HU-GE-05)
 
-El catálogo administrativo de `BusinessPermissionsInitializer` contiene 70 permisos:
+Configura `ms_security` con la base de seguridad habitual y arráncalo una vez
+con esta bandera desde `backend/ms_security` en PowerShell:
+
+```powershell
+.\mvnw.cmd spring-boot:run "-Dspring-boot.run.arguments=--seed-team-follow-permissions"
+```
+
+En Linux/macOS usa `./mvnw` con el mismo argumento. La bandera añade cinco
+permisos `HinchaTeamFollow`. `Usuario` recibe `GET /negocio/me/team-follows/available-teams`,
+`GET /negocio/me/team-follows` y `PUT` y `DELETE /negocio/me/team-follows/{teamId}`.
+`Administrador` recibe `GET /negocio/teams/{teamId}/followers`.
+
+Los permisos que ya existen conservan sus asignaciones, incluidas las revocaciones.
+Si un permiso preexistente debe habilitarse, asígnalo explícitamente desde la gestión
+administrativa. Usa esta bandera por separado de `--seed-business-permissions`.
+La activación solo prepara permisos en Spring. Para utilizar las rutas también debe
+estar disponible la tabla `hincha_team_follows` en `ms_negocio`.
+
+### Preparar permisos administrativos de negocio
+
+El catálogo de `BusinessPermissionsInitializer` contiene 133 permisos:
 los 23 de `Sport`, `Team`, `TeamSport`, `Player` y `PlayerTeam`, mas las rutas de
 torneos, fases, grupos, equipos de grupo, partidos, resultados, anotaciones,
-escenarios y resumen de torneo. Usa las rutas `/negocio` reales de NestJS y
-`PATCH` para las actualizaciones.
+escenarios, localidades, asignaciones de escenarios a torneos, resumen de torneo,
+inscripciones de equipos, seguimiento de partidos, metodos de pago, apuestas y
+liquidaciones. Usa las rutas
+`/negocio` reales de NestJS y `PATCH` para las actualizaciones.
 Para registrarlos y agregarlos al Administrador, inicia **ms_security** una vez
 con la opcion explicita:
 
@@ -65,19 +92,22 @@ el rol durante la asignacion para serializar ejecuciones concurrentes.
 Puedes repetir el comando sin duplicar registros. Tras completar la preparacion,
 arranca normalmente sin la bandera: los arranques habituales no restauran
 concesiones revocadas. Ejecutar de nuevo la bandera vuelve a conceder cualquier
-permiso faltante de este conjunto de 70 al Administrador. No asigna los permisos
+permiso faltante de este conjunto de 133 al Administrador. No asigna los permisos
 administrativos `/api/...`; estos siguen gestionandose explicitamente.
 
-Este paso no sustituye las migraciones de `ms_negocio`. Los usuarios que deban
-utilizar estas historias necesitan estar asociados al rol Administrador mediante
-los mecanismos existentes; no se crea ningun usuario automaticamente.
+Este paso no sustituye las migraciones de `ms_negocio` ni crea usuarios. Solo
+asigna el catalogo completo al rol Administrador. No concede permisos
+automaticamente al rol `Usuario`: para habilitar las operaciones de aficionado
+en metodos de pago, apuestas y liquidaciones, asigna a los roles apropiados solo
+las rutas necesarias mediante los endpoints administrativos de permisos y
+asociaciones.
 
 Los permisos de `Player` son POST y GET `/negocio/players`, y GET, PATCH y DELETE
 `/negocio/players/{id}`. Para agregar solo los permisos de una historia a una
 instalacion existente, utiliza los endpoints administrativos de permisos y
 asociaciones. No ejecutes este inicializador completo si necesitas conservar
 revocaciones de otros permisos de negocio: la bandera restaura cualquier
-asociacion faltante de los 70 permisos del catalogo.
+asociacion faltante de los 133 permisos del catalogo.
 
 Los cuatro permisos de `PlayerTeam` son:
 

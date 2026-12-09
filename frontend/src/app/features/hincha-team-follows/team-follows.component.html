@@ -1,0 +1,50 @@
+<section aria-labelledby="team-follows-title">
+  <header class="page-heading">
+    <div><h1 id="team-follows-title">Mis equipos seguidos</h1></div>
+    <button type="button" class="btn btn-outline" [disabled]="loading || pending.size > 0" (click)="load()">
+      {{ !loaded && error ? 'Reintentar' : 'Actualizar' }}
+    </button>
+  </header>
+
+  <p *ngIf="loading" role="status">Cargando equipos…</p>
+  <p *ngIf="error" class="feedback error" role="alert">{{ error }}</p>
+  <div role="status"><p *ngIf="success" class="feedback success">{{ success }}</p></div>
+
+  <div *ngIf="loaded" class="follow-sections">
+    <section class="panel follow-panel" aria-labelledby="followed-teams-title">
+      <h2 id="followed-teams-title">Equipos que sigues</h2>
+      <p *ngIf="followed.length === 0" class="empty-state">Todavía no sigues ningún equipo.</p>
+      <ul *ngIf="followed.length" class="team-list">
+        <li *ngFor="let team of followed; trackBy: trackTeam" class="team-row followed-row">
+          <div class="team-info">
+            <strong>{{ team.name }}</strong>
+            <p *ngIf="team.description">{{ team.description }}</p>
+            <span class="following-label">Siguiendo</span><span *ngIf="!team.active" class="inactive-label">Inactivo</span>
+          </div>
+          <button type="button" class="btn btn-outline" [disabled]="pending.has(team.id)"
+            [attr.aria-label]="pending.has(team.id) ? 'Actualizando ' + team.name : 'Dejar de seguir a ' + team.name"
+            (click)="changeFollow(team, false)">{{ pending.has(team.id) ? 'Guardando…' : 'Dejar de seguir' }}</button>
+        </li>
+      </ul>
+    </section>
+
+    <section class="panel follow-panel" aria-labelledby="available-teams-title">
+      <h2 id="available-teams-title">Equipos disponibles</h2>
+      <p *ngIf="unfollowed.length === 0" class="empty-state">
+        {{ available.length ? 'Ya sigues a todos los equipos del catálogo.' : 'No hay equipos registrados.' }}
+      </p>
+      <ul *ngIf="unfollowed.length" class="team-list">
+        <li *ngFor="let team of unfollowed; trackBy: trackTeam" class="team-row">
+          <div class="team-info">
+            <strong>{{ team.name }}</strong>
+            <p *ngIf="team.description">{{ team.description }}</p>
+            <span *ngIf="!team.active" class="inactive-label">Inactivo</span>
+          </div>
+          <button type="button" class="btn btn-primary" [disabled]="pending.has(team.id)"
+            [attr.aria-label]="pending.has(team.id) ? 'Actualizando ' + team.name : 'Seguir a ' + team.name"
+            (click)="changeFollow(team, true)">{{ pending.has(team.id) ? 'Guardando…' : 'Seguir' }}</button>
+        </li>
+      </ul>
+    </section>
+  </div>
+</section>

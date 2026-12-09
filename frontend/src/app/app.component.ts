@@ -1,4 +1,4 @@
-import { Component, DestroyRef, HostListener, OnInit, ViewChild, inject } from '@angular/core';
+import { Component, DestroyRef, HostListener, OnDestroy, OnInit, ViewChild, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -20,14 +20,25 @@ import { PlayersManagementComponent } from './features/players/players-managemen
 import { PlayerSkillsManagementComponent } from './features/player-skills/player-skills-management.component';
 import { PlayerSportsProfileComponent } from './features/player-profile/player-sports-profile.component';
 import { OwnProfilesComponent } from './features/own-profiles/own-profiles.component';
+import type { OwnProfiles } from './features/own-profiles/own-profiles-api.service';
+import { DirectChatSessionDirective, DirectChatSessionService } from './features/direct-chat/direct-chat-session.service';
+import { DirectChatComponent } from './features/direct-chat/direct-chat.component';
+import { HinchaAccessDirective } from './features/hincha-team-follows/hincha-access.directive';
+import { TeamFollowsComponent } from './features/hincha-team-follows/team-follows.component';
+import { TeamFollowersComponent } from './features/hincha-team-follows/team-followers.component';
 import { CompetitionsManagementComponent } from './features/competitions/competitions-management.component';
+import { MatchTrackingComponent } from './features/match-tracking/match-tracking.component';
+import { PaymentMethodsComponent } from './features/payment-methods/payment-methods.component';
+import { BettingComponent } from './features/betting/betting.component';
+import { BetNotification, BettingApiService } from './features/betting/betting-api.service';
+import { ProfilePhotoComponent } from './features/profile-photo/profile-photo.component';
 import { VenuesManagementComponent } from './features/venues/venues-management.component';
 import { TournamentVenuesManagementComponent } from './features/tournament-venues/tournament-venues-management.component';
 import { VenueLocalitiesManagementComponent } from './features/venue-localities/venue-localities-management.component';
 
-type Page = 'home'|'login'|'register'|'forgot'|'reset-password'|'verify-email'|'two-factor'|'security-settings'|'dashboard'|'sports'|'teams'|'tournaments'|'registrations'|'players'|'player-skills'|'player-sports-profile'|'profile'|'own-profiles'|'users'|'roles'|'permissions'|'role-permissions'|'competitions'|'venues'|'tournament-venues'|'venue-localities';
+type Page = 'home'|'login'|'register'|'forgot'|'reset-password'|'verify-email'|'two-factor'|'security-settings'|'dashboard'|'sports'|'teams'|'tournaments'|'registrations'|'players'|'player-skills'|'player-sports-profile'|'profile'|'own-profiles'|'team-follows'|'team-followers'|'direct-chat'|'users'|'roles'|'permissions'|'role-permissions'|'competitions'|'tracking'|'payment-methods'|'betting'|'venues'|'tournament-venues'|'venue-localities';
 const PUBLIC_PAGES: Page[] = ['home','login','register','forgot','reset-password','verify-email','two-factor'];
-const ADMIN_PAGES: Page[] = ['users','roles','permissions','role-permissions','venues','tournament-venues','venue-localities'];
+const ADMIN_PAGES: Page[] = ['users','roles','permissions','role-permissions','venues','tournament-venues','venue-localities','team-followers'];
 const ADMIN_SECURITY_PAGES: Page[] = ['users','roles','permissions','role-permissions'];
 const ADMIN_ROLE = 'administrador';
 @Component({
@@ -38,13 +49,26 @@ const ADMIN_ROLE = 'administrador';
     RolePermissionAssignmentComponent, SportsManagementComponent, TeamsManagementComponent,
     TournamentsManagementComponent, TournamentRegistrationsComponent, PlayersManagementComponent,
     PlayerSkillsManagementComponent, PlayerSportsProfileComponent, OwnProfilesComponent,
-    CompetitionsManagementComponent, VenuesManagementComponent,
+    HinchaAccessDirective, TeamFollowsComponent, TeamFollowersComponent, DirectChatComponent, DirectChatSessionDirective,
+    CompetitionsManagementComponent, MatchTrackingComponent, PaymentMethodsComponent,
+    BettingComponent, ProfilePhotoComponent, VenuesManagementComponent,
     TournamentVenuesManagementComponent, VenueLocalitiesManagementComponent,
   ],
   templateUrl:'./app.component.html',
+  styleUrl:'./app.component.css',
 })
-export class AppComponent implements OnInit {
+export class AppComponent implements OnInit, OnDestroy {
+  readonly chatInbox = inject(DirectChatSessionService);
+  get combinedUnread() { return this.unreadNotificationCount + this.chatInbox.totalUnread; }
+
+  openChatNotification(conversationId: string): void {
+    this.chatInbox.requestedConversation.set(conversationId);
+    this.notificationsOpen = false;
+    this.nav('direct-chat');
+  }
+
   private api = inject(ApiService);
+  private bettingApi = inject(BettingApiService);
   private authSessionState = inject(AuthSessionState);
   private firebaseAuth = inject(FirebaseAuthService);
   private destroyRef = inject(DestroyRef);
@@ -55,6 +79,11 @@ export class AppComponent implements OnInit {
   page: Page = 'home';
   mobileMenu = false;
   profileMenuOpen = false;
+  notificationsOpen = false;
+  notificationsLoading = false;
+  notificationsError = '';
+  notifications: BetNotification[] = [];
+  private notificationsRequestId = 0;
   competitionMenuOpen = false;
   competitionSection: 'phases'|'groups'|'finals'|'matches'|'results'|'overview' = 'phases';
   openCompetitionSection(section: 'phases'|'groups'|'finals'|'matches'|'results'|'overview'){ this.competitionSection=section; this.competitionMenuOpen=true; this.nav('competitions'); }
@@ -63,6 +92,8 @@ export class AppComponent implements OnInit {
 
   /* ---------- Sesión ---------- */
   session: AuthResponse | null = null;
+  myPhotoUrl: string | null = null;
+  private profilePhotoRequest?: Subscription;
   loginEmail=''; loginPassword='';
   authLoading = false;
   verificationEmail = '';
@@ -119,8 +150,61 @@ export class AppComponent implements OnInit {
     this.authSessionState.invalidated$
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(()=>this.handleSessionExpired());
+    interval(30000)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(()=>this.loadNotifications());
     // An old session must not interrupt a public recovery link with an expiry redirect.
     if (this.page !== 'reset-password') this.restoreSession();
+  }
+
+  ngOnDestroy(){
+    this.clearMyProfilePhoto();
+  }
+
+  get unreadNotificationCount(){ return this.notifications.filter(notification=>!notification.readAt).length; }
+
+  loadNotifications(){
+    if(!this.session || this.notificationsLoading) return;
+    const userId=this.session.user.id;
+    const requestId=++this.notificationsRequestId;
+    this.notificationsLoading=true;
+    this.bettingApi.notifications(userId).subscribe({
+      next:notifications=>{
+        if(requestId!==this.notificationsRequestId || this.session?.user.id!==userId) return;
+        this.notifications=notifications ?? [];
+        this.notificationsError='';
+        this.notificationsLoading=false;
+      },
+      error:error=>{
+        if(requestId!==this.notificationsRequestId || this.session?.user.id!==userId) return;
+        this.notificationsError=this.api.errorMessage(error);
+        this.notificationsLoading=false;
+      }
+    });
+  }
+
+  toggleNotifications(){
+    this.notificationsOpen=!this.notificationsOpen;
+    if(this.notificationsOpen) this.loadNotifications();
+  }
+
+  markNotificationRead(notification:BetNotification){
+    if(notification.readAt || !this.session) return;
+    const userId=this.session.user.id;
+    this.bettingApi.markNotificationRead(userId, notification.id).subscribe({
+      next:updated=>{
+        if(this.session?.user.id!==userId) return;
+        this.notifications=this.notifications.map(item=>item.id===updated.id ? updated : item);
+        this.notificationsError='';
+      },
+      error:error=>{ if(this.session?.user.id===userId) this.notificationsError=this.api.errorMessage(error); }
+    });
+  }
+
+  openNotification(notification:BetNotification){
+    this.markNotificationRead(notification);
+    this.notificationsOpen=false;
+    this.nav('betting');
   }
 
   private openPasswordResetLink(){
@@ -181,6 +265,11 @@ export class AppComponent implements OnInit {
 
   /* ======================= Sesión ======================= */
   get isAdmin(){ return !!this.session?.roles.some(r=>r.name.toLowerCase()===ADMIN_ROLE); }
+  @ViewChild(HinchaAccessDirective, { static: true }) private hinchaAccess?: HinchaAccessDirective;
+  get canFollowTeams(): boolean { return this.hinchaAccess?.hasHincha(this.session?.token ?? null) ?? false; }
+  get canOpenChat(): boolean { return this.hinchaAccess?.hasChatProfile(this.session?.token ?? null) ?? false; }
+  confirmChatProfiles(profiles: OwnProfiles): void { if (this.session) this.hinchaAccess?.confirmProfiles(this.session.token, profiles); }
+  confirmHinchaForTeamFollows(): void { if (this.session) this.hinchaAccess?.confirm(this.session.token); }
   get adminMode(){ return this.isAdmin; }
   get displayName(){ return this.session?.user.name ?? 'Invitado'; }
   get firstName(){ return (this.session?.user.name ?? '').trim().split(/\s+/)[0] ?? ''; }
@@ -195,13 +284,13 @@ export class AppComponent implements OnInit {
   restoreSession(){
     if(!localStorage.getItem(TOKEN_KEY)) return;
     this.api.me().subscribe({
-      next:r=>{ this.session=r; if(this.page==='home') this.nav('dashboard'); },
+      next:r=>{ this.session=r; this.loadMyProfilePhoto(); this.loadNotifications(); if(this.page==='home') this.nav('dashboard'); },
       error:e=>{ if((e as HttpErrorResponse).status!==401) this.showToast(this.api.errorMessage(e)); }
     });
   }
   refreshSession(){
     this.api.me().subscribe({
-      next:r=>{ this.session=r; },
+      next:r=>{ this.session=r; this.loadNotifications(); },
       error:e=>{ if((e as HttpErrorResponse).status!==401) this.showToast(this.api.errorMessage(e)); }
     });
   }
@@ -210,6 +299,11 @@ export class AppComponent implements OnInit {
     if (!hadLocalSession) return;
     localStorage.removeItem(TOKEN_KEY);
     this.session=null;
+    this.notificationsRequestId++;
+    this.notificationsLoading=false;
+    this.notifications=[];
+    this.notificationsOpen=false;
+    this.clearMyProfilePhoto();
     this.apiUsers=[]; this.apiRoles=[]; this.apiPermissions=[]; this.allUserRoles=[]; this.allRolePerms=[];
     this.loginPassword='';
     this.profileForm.password='';
@@ -224,7 +318,13 @@ export class AppComponent implements OnInit {
   }
   startSession(r:AuthResponse, message:string, destination:Page = 'dashboard'){
     localStorage.setItem(TOKEN_KEY, r.token);
+    this.notificationsRequestId++;
+    this.notificationsLoading=false;
     this.session=r; this.loginPassword='';
+    this.notifications=[];
+    this.notificationsError='';
+    this.loadNotifications();
+    this.loadMyProfilePhoto();
     this.nav(destination); this.showToast(message);
   }
   onRegistrationSuccess(response: AuthResponse): void {
@@ -399,7 +499,9 @@ export class AppComponent implements OnInit {
     });
     localStorage.removeItem(TOKEN_KEY);
     void this.firebaseAuth.signOut().catch(()=>undefined);
-    this.session=null; this.apiUsers=[]; this.apiRoles=[]; this.apiPermissions=[]; this.allUserRoles=[]; this.allRolePerms=[];
+    this.clearMyProfilePhoto();
+    this.notificationsRequestId++; this.notificationsLoading=false;
+    this.session=null; this.notifications=[]; this.notificationsOpen=false; this.notificationsError=''; this.apiUsers=[]; this.apiRoles=[]; this.apiPermissions=[]; this.allUserRoles=[]; this.allRolePerms=[];
     this.nav('home'); this.showToast('Sesión cerrada.');
   }
 
@@ -407,6 +509,7 @@ export class AppComponent implements OnInit {
   @HostListener('document:click', ['$event'])
   closeProfileMenuOnOutsideClick(event: MouseEvent){
     if(!(event.target instanceof Element) || !event.target.closest('.account-menu')) this.profileMenuOpen=false;
+    if(!(event.target instanceof Element) || !event.target.closest('.notification-menu')) this.notificationsOpen=false;
   }
 
   nav(page:Page){
@@ -419,6 +522,8 @@ export class AppComponent implements OnInit {
       this.clearTwoFactor();
     }
     if(!PUBLIC_PAGES.includes(page) && !this.session){ this.page='login'; this.mobileMenu=false; this.showToast('Inicia sesión para continuar.'); return; }
+    if(page==='team-follows' && !this.canFollowTeams){ this.mobileMenu=false; this.showToast('Completa tu perfil de Hincha para seguir equipos.'); return; }
+    if(page==='direct-chat' && !this.canOpenChat){ this.mobileMenu=false; this.showToast('Completa tu perfil Hincha o Jugador para usar el chat.'); return; }
     if(ADMIN_PAGES.includes(page) && !this.isAdmin){ this.mobileMenu=false; this.showToast('Necesitas el rol Administrador para acceder a las funciones de administración.'); return; }
     if(page===this.page && page==='role-permissions'){ this.mobileMenu=false; return; }
     if(this.page==='role-permissions' && this.rolePermissionAssignment
@@ -583,6 +688,27 @@ export class AppComponent implements OnInit {
   }
 
   /* ======================= Perfil propio ======================= */
+  refreshMyProfilePhoto(){
+    this.loadMyProfilePhoto();
+  }
+  private loadMyProfilePhoto(){
+    this.profilePhotoRequest?.unsubscribe();
+    this.releaseMyProfilePhoto();
+    if(!this.session) return;
+    this.profilePhotoRequest=this.api.getMyProfilePhoto().subscribe({
+      next:photo=>{ if(photo.size) this.myPhotoUrl=URL.createObjectURL(photo); },
+      error:error=>{ if(error?.status!==404) this.showToast(this.api.errorMessage(error)); }
+    });
+  }
+  private clearMyProfilePhoto(){
+    this.profilePhotoRequest?.unsubscribe();
+    this.profilePhotoRequest=undefined;
+    this.releaseMyProfilePhoto();
+  }
+  private releaseMyProfilePhoto(){
+    if(this.myPhotoUrl) URL.revokeObjectURL(this.myPhotoUrl);
+    this.myPhotoUrl=null;
+  }
   loadMyProfile(){
     if(!this.session) return;
     const user=this.session.user;

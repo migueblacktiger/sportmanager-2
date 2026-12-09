@@ -27,6 +27,7 @@ describe('MatchAnnotationsService', () => {
   const unitOfWork = {
     lockMatch: jest.fn(), findPlayerForShare: jest.fn(), findContracts: jest.fn(),
     saveAnnotation: jest.fn(), findAnnotationForUpdate: jest.fn(), deleteAnnotation: jest.fn(),
+    findResultForUpdate: jest.fn(), saveResult: jest.fn(),
   };
   const repository = {
     transaction: jest.fn(), findTournament: jest.fn(), findMatch: jest.fn(),
@@ -35,6 +36,7 @@ describe('MatchAnnotationsService', () => {
   const notifications = { notifyAnnotation: jest.fn() };
   let status: MatchStatus;
   let stored: Record<string, unknown>;
+  let storedResult: Record<string, unknown> | null;
   let service: MatchAnnotationsService;
 
   const annotationRow = (overrides: Record<string, unknown> = {}) => ({
@@ -46,6 +48,7 @@ describe('MatchAnnotationsService', () => {
     jest.resetAllMocks();
     status = MatchStatus.InProgress;
     stored = annotationRow();
+    storedResult = null;
     repository.transaction.mockImplementation((work: (tx: typeof unitOfWork) => Promise<unknown>) => work(unitOfWork));
     repository.findTournament.mockResolvedValue({ id: 1, name: 'Copa' });
     repository.findMatch.mockResolvedValue(match);
@@ -58,6 +61,11 @@ describe('MatchAnnotationsService', () => {
     unitOfWork.saveAnnotation.mockImplementation((entity: Record<string, unknown>) => {
       stored = { ...entity, id: 3 };
       return Promise.resolve(stored);
+    });
+    unitOfWork.findResultForUpdate.mockImplementation(() => Promise.resolve(storedResult ? { ...storedResult } : null));
+    unitOfWork.saveResult.mockImplementation((entity: Record<string, unknown>) => {
+      storedResult = { id: storedResult?.id ?? 7, ...entity };
+      return Promise.resolve(storedResult);
     });
     unitOfWork.findAnnotationForUpdate.mockImplementation(() => Promise.resolve({ ...stored }));
     unitOfWork.deleteAnnotation.mockResolvedValue(true);
@@ -82,6 +90,15 @@ describe('MatchAnnotationsService', () => {
       expect(notifications.notifyAnnotation).toHaveBeenCalledWith(expect.objectContaining({
         matchId: 5, tournamentName: 'Copa', homeTeamName: 'Rojos', awayTeamName: 'Azules', playerName: 'Ana',
       }), 'Bearer t');
+    });
+
+    it('adds every annotation to the team score and starts the result at zero when needed', async () => {
+      await service.create(1, 5, { playerId: 20, minute: 12 });
+      await service.create(1, 5, { playerId: 20, minute: 28 });
+
+      expect(storedResult).toMatchObject({ matchId: 5, homeScore: 2, awayScore: 0 });
+      expect(unitOfWork.saveResult).toHaveBeenNthCalledWith(1, expect.objectContaining({ homeScore: 1, awayScore: 0 }));
+      expect(unitOfWork.saveResult).toHaveBeenNthCalledWith(2, expect.objectContaining({ homeScore: 2, awayScore: 0 }));
     });
 
     it('accepts annotations for matches already finished', async () => {
@@ -164,6 +181,15 @@ describe('MatchAnnotationsService', () => {
       expect(response).toMatchObject({ minute: 30, points: 2, description: 'Tiro libre', playerId: 20, teamId: 10 });
     });
 
+    it('moves score points when an annotation changes team or points', async () => {
+      storedResult = { id: 7, matchId: 5, homeScore: 1, awayScore: 0, updatedAt: new Date() };
+      unitOfWork.findContracts.mockResolvedValue([contract(11)]);
+
+      await service.update(1, 5, 3, { teamId: 11, points: 2 });
+
+      expect(storedResult).toMatchObject({ homeScore: 0, awayScore: 2 });
+    });
+
     it('clears minute and description with null', async () => {
       stored = annotationRow({ description: 'x' });
       await expect(service.update(1, 5, 3, { minute: null, description: null }))
@@ -196,10 +222,12 @@ describe('MatchAnnotationsService', () => {
   describe('remove', () => {
     it('deletes only the annotation, whatever the state of the match', async () => {
       status = MatchStatus.Cancelled;
+      storedResult = { id: 7, matchId: 5, homeScore: 1, awayScore: 0, updatedAt: new Date() };
       await expect(service.remove(1, 5, 3)).resolves.toEqual({
         message: expect.stringContaining('el jugador y el partido se conservaron'),
       });
       expect(unitOfWork.deleteAnnotation).toHaveBeenCalledWith(3);
+      expect(storedResult).toMatchObject({ homeScore: 0, awayScore: 0 });
     });
 
     it('returns 404 for a missing annotation or one of another match', async () => {

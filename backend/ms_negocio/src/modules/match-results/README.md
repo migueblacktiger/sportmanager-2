@@ -51,6 +51,9 @@ description, createdAt`; el POST agrega `notification`.
 | --- | --- |
 | Partido previamente registrado | 404 si falta el torneo, el partido, o el partido es de otro torneo |
 | Registrar el resultado de los equipos participantes | `scores` lleva exactamente un marcador por equipo (local y visitante), en cualquier orden |
+| Anotacion refleja el marcador | Crear una anotacion suma sus `points` al equipo correspondiente dentro de la misma transaccion; si no hay resultado, crea el marcador inicial 0-0 |
+| Corregir o eliminar una anotacion | PATCH aplica solo la diferencia de puntos/equipo y DELETE resta sus puntos; nunca permite marcadores negativos |
+| Tabla de anotaciones sin repetir goleadores | La interfaz agrupa por jugador, suma sus anotaciones/puntos y muestra los minutos en orden de registro |
 | Solo equipos que participan | Un `teamId` ajeno al partido responde 400; repetido o faltante, 400 |
 | Consultar y modificar segun reglas | GET/PATCH; solo con el partido `in_progress` o `finished` (409 en otro estado) |
 | Resultado asociado al partido | `match_results.match_id` UNIQUE + FK `matches` RESTRICT |
@@ -80,7 +83,11 @@ Corregir despues el marcador de un partido finalizado esta permitido y no reenvi
 - "Reglas de la competencia": resultado y anotaciones se crean o modifican solo con el partido `in_progress` o
   `finished`. Eliminar una anotacion se permite en cualquier estado (para poder depurar partidos cancelados).
 - Marcador entero 0-1000. Anotacion: `points` 1-100 (por defecto 1), `minute` 0-300 opcional, `description`
-  hasta 255. El resultado no se calcula a partir de las anotaciones ni se contrasta con ellas.
+  hasta 255. Cada anotacion suma su valor al marcador actual; si se edita o elimina, se aplica el delta
+  correspondiente. Una correccion manual posterior del resultado sigue permitida.
+- El resumen visual agrupa las anotaciones por jugador (una fila por jugador), suma los eventos y sus puntos,
+  y conserva los minutos ordenados por fecha de registro (`createdAt`, con id como desempate). Los eventos
+  individuales siguen disponibles para editar o eliminar.
 - Pertenencia del jugador: contrato vigente en `scheduledAt` del partido, con la misma semantica de fechas
   inclusivas en hora de Bogota y retirada anticipada (`finishedAt`) de `player-teams`. No se exige que el
   jugador o el equipo esten activos.

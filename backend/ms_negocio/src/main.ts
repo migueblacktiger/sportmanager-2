@@ -2,6 +2,7 @@ import { ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
+import { MatchTrackingSocketService } from './modules/match-tracking/match-tracking-socket.service';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
@@ -17,6 +18,8 @@ async function bootstrap() {
     forbidNonWhitelisted: true,
     transform: true,
   }));
+  app.enableShutdownHooks();
+  app.get(MatchTrackingSocketService).attach(app.getHttpServer());
   await app.listen(config.getOrThrow<number>('PORT'));
 }
 void bootstrap();

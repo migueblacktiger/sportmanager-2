@@ -64,7 +64,24 @@
      <button class="btn btn-primary" (click)="saveResult()" [disabled]="m.status!=='in_progress'&&m.status!=='finished'">Guardar resultado</button><hr>
      <span class="eyebrow">REGISTRO DE ANOTACIONES</span>
      <div class="annotation-form"><select [(ngModel)]="annotationForm.playerId" (ngModelChange)="selectAnnotationPlayer($event)"><option [ngValue]="null">Selecciona jugador habilitado en los equipos participantes</option><option *ngFor="let p of eligiblePlayers" [ngValue]="p.id">{{p.name}}</option></select><select [(ngModel)]="annotationForm.teamId"><option [ngValue]="null">Equipo del jugador (si aplica)</option><option [ngValue]="m.homeTeamId">{{m.homeTeamName}}</option><option [ngValue]="m.awayTeamId">{{m.awayTeamName}}</option></select><input type="number" min="0" max="300" step="1" placeholder="Minuto" [(ngModel)]="annotationForm.minute"><input type="number" min="1" max="100" step="1" placeholder="Puntos" [(ngModel)]="annotationForm.points"><input placeholder="Descripción del acontecimiento" [(ngModel)]="annotationForm.description"><button class="btn btn-primary" (click)="saveAnnotation()" [disabled]="!annotationForm.playerId">{{annotationForm.id?'Actualizar':'Registrar'}}</button></div>
-     <div class="annotation-list"><div *ngFor="let a of annotations"><span class="minute">{{a.minute===null?'—':a.minute+"'"}}</span><div class="grow"><b>{{a.playerName}}</b><small>{{a.teamName}} · {{a.description||'Anotación'}}</small></div><strong>+{{a.points}}</strong><button class="icon-action" (click)="editAnnotation(a)">✎</button><button class="icon-action danger" (click)="deleteAnnotation(a)">⌫</button></div><div class="empty" *ngIf="!annotations.length">Todavía no hay anotaciones.</div></div>
+     <div class="annotation-list">
+      <div class="annotation-summary" *ngFor="let scorer of annotationSummaries">
+       <span class="minute">{{scorer.minutes.join(' · ')}}</span>
+       <div class="grow"><b>{{scorer.playerName}}</b><small>{{scorer.teamNames.join(', ')}} · {{scorer.annotations.length}} anotaciones</small></div>
+       <strong>+{{scorer.totalPoints}}</strong>
+       <button type="button" class="annotation-events-toggle" (click)="toggleAnnotationEvents(scorer.playerId)" [attr.aria-expanded]="expandedScorerId===scorer.playerId">
+        {{expandedScorerId===scorer.playerId?'Ocultar eventos':'Administrar eventos'}}
+       </button>
+       <div class="annotation-events" *ngIf="expandedScorerId===scorer.playerId">
+        <div class="annotation-event" *ngFor="let a of scorer.annotations">
+         <span>{{a.minute===null?'—':a.minute+"'"}}</span><small>{{a.description||'Anotación'}} · +{{a.points}}</small>
+         <button class="icon-action" (click)="editAnnotation(a)" title="Editar anotación">✎</button>
+         <button class="icon-action danger" (click)="deleteAnnotation(a)" title="Eliminar anotación">⌫</button>
+        </div>
+       </div>
+      </div>
+      <div class="empty" *ngIf="!annotations.length">Todavía no hay anotaciones.</div>
+     </div>
     </div>
     <div class="panel empty" *ngIf="!selectedMatchId">Selecciona un partido para administrar su resultado y anotaciones.</div>
    </section>

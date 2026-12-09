@@ -1,0 +1,118 @@
+<section class="direct-chat" aria-labelledby="direct-chat-title">
+  <header class="page-heading chat-heading">
+    <div><h1 id="direct-chat-title">Chat privado</h1></div>
+    <div class="connection" role="status" [class.connected]="connection.phase === 'connected'">
+      <span class="connection-dot" aria-hidden="true"></span>
+      <span [ngSwitch]="connection.phase">
+        <ng-container *ngSwitchCase="'connected'">Conectado</ng-container>
+        <ng-container *ngSwitchCase="'connecting'">Conectando…</ng-container>
+        <ng-container *ngSwitchCase="'reconnecting'">Reconectando…</ng-container>
+        <ng-container *ngSwitchDefault>Desconectado</ng-container>
+      </span>
+      <button *ngIf="connection.phase === 'error' || connection.phase === 'reconnecting'" type="button" class="btn btn-outline" (click)="retryConnection()">Reintentar</button>
+    </div>
+  </header>
+  <p *ngIf="connection.message" class="chat-error" role="alert">{{ connection.message }}</p>
+
+  <div class="chat-columns" [class.thread-open]="selectedId" [class.can-start]="canStart">
+    <section class="panel chat-sidebar" aria-labelledby="chat-list-title">
+      <div class="sidebar-heading">
+        <h2 id="chat-list-title">Conversaciones</h2>
+        <button *ngIf="canStart" type="button" class="btn btn-outline" (click)="focusNewChat()">Nuevo chat</button>
+      </div>
+      <div class="form-field chat-search">
+        <label for="chat-filter">Buscar conversación</label>
+        <input id="chat-filter" type="search" [(ngModel)]="filter" placeholder="Buscar por nombre">
+      </div>
+      <p *ngIf="listLoading && !conversations.length" class="chat-empty" role="status">Cargando conversaciones…</p>
+      <div *ngIf="listError" class="chat-list-error">
+        <p class="chat-error" role="alert">{{ listError }}</p>
+        <button type="button" class="btn btn-outline" (click)="loadConversations()">Reintentar</button>
+      </div>
+      <p *ngIf="!listLoading && !listError && !filteredConversations.length" class="chat-empty">
+        {{ conversations.length ? 'No hay conversaciones que coincidan.' : 'Todavía no tienes conversaciones.' }}
+      </p>
+      <ul *ngIf="filteredConversations.length" class="thread-list">
+        <li *ngFor="let conversation of filteredConversations; trackBy: trackId">
+          <button type="button" class="thread" [class.current]="selectedId === conversation.id"
+            [attr.aria-current]="selectedId === conversation.id ? 'true' : null" (click)="select(conversation)">
+            <app-chat-peer-avatar class="chat-avatar" [conversationId]="conversation.id" [initials]="initials(conversation)" />
+            <span class="thread-info">
+              <strong [title]="peerLabel(conversation)">{{ peerLabel(conversation) }}</strong>
+              <small class="thread-preview">{{ conversation.lastMessage?.content || 'Sin mensajes todavía' }}</small>
+            </span>
+            <span class="thread-meta" *ngIf="conversation.lastMessage as last">
+              <time [attr.datetime]="last.createdAt">{{ last.createdAt | date:'dd/MM HH:mm' }}</time>
+              <span *ngIf="conversation.unreadCount" class="chat-unread" [attr.aria-label]="conversation.unreadCount + ' sin leer'">{{ conversation.unreadCount }}</span>
+            </span>
+          </button>
+        </li>
+      </ul>
+    </section>
+
+    <section class="panel chat-thread" aria-label="Historial y mensajes">
+      <ng-container *ngIf="selected as peer; else noConversation">
+        <header class="thread-header"><button type="button" class="btn btn-outline thread-back" (click)="backToConversations()" aria-label="Volver a conversaciones">←</button><app-chat-peer-avatar class="chat-avatar" [conversationId]="peer.id" [initials]="initials(peer)" /><h2 [title]="peerLabel(peer)">{{ peerLabel(peer) }}</h2></header>
+        <div class="history" #historyPanel (scroll)="markVisible()">
+          <div class="history-tools">
+            <button *ngIf="nextBeforeId" type="button" class="btn btn-outline" [disabled]="historyLoading" (click)="loadOlder()">Cargar mensajes anteriores</button>
+            <p *ngIf="historyLoading" class="chat-empty" role="status">Cargando mensajes…</p>
+            <p *ngIf="historyError" class="chat-error" role="alert">{{ historyError }} <button type="button" class="btn btn-outline" (click)="refreshHistory()">Reintentar</button></p>
+            <p *ngIf="!historyLoading && !historyError && !messages.length" class="chat-empty">Esta conversación todavía no tiene mensajes.</p>
+          </div>
+          <ol class="messages" aria-label="Mensajes de la conversación">
+            <li *ngFor="let message of messages; trackBy: trackId" class="message-row" [attr.data-message-id]="message.id" [class.sent]="message.senderUserId !== peer.peerUserId">
+              <article class="bubble">
+                <span class="message-author">{{ message.senderUserId === peer.peerUserId ? peerLabel(peer) : 'Tú' }}</span>
+                <p>{{ message.content }}</p>
+                <time [attr.datetime]="message.createdAt">{{ message.createdAt | date:'dd/MM HH:mm' }}</time>
+              </article>
+            </li>
+          </ol>
+        </div>
+        <form class="composer" (ngSubmit)="send()">
+          <div *ngIf="readError" class="read-error" role="alert">
+            <p class="chat-error">No se pudo actualizar la lectura. {{readError}}</p>
+            <button type="button" class="btn btn-outline" (click)="markVisible()">Reintentar</button>
+          </div>
+          <p *ngIf="sendError" class="chat-error" role="alert">{{ sendError }}</p>
+          <p *ngIf="draftTooLong" id="chat-length-error" class="chat-error" role="alert">El mensaje supera el límite de 4096 bytes.</p>
+          <div *ngIf="pendingMessage as pending" class="pending-message">
+            <span role="status">{{ pending.sending ? 'Enviando mensaje…' : 'Mensaje pendiente de confirmación.' }}</span>
+            <button *ngIf="!pending.sending" type="button" class="btn btn-outline" [disabled]="connection.phase !== 'connected'" (click)="retrySend()">Reintentar envío</button>
+          </div>
+          <div class="composer-controls">
+            <div class="form-field"><label for="chat-message">Mensaje</label><textarea id="chat-message" name="message" rows="2" (keydown)="composerKey($event)" [(ngModel)]="draft" placeholder="Escribe un mensaje" [attr.aria-describedby]="draftTooLong ? 'chat-length-error' : null"></textarea></div>
+            <button type="submit" class="btn btn-primary" [disabled]="!canSend">Enviar</button>
+          </div>
+        </form>
+      </ng-container>
+      <ng-template #noConversation><div class="thread-empty"><h2>Elige una conversación</h2><p>El historial aparecerá aquí.</p></div></ng-template>
+    </section>
+
+    <aside *ngIf="canStart" #desktopNewChat class="panel chat-start" aria-labelledby="chat-start-title">
+      <h2 id="chat-start-title">Nuevo chat</h2>
+      <ng-container *ngTemplateOutlet="newChatForm; context: { inputId: 'chat-recipient' }"></ng-container>
+    </aside>
+  </div>
+
+  <dialog *ngIf="canStart" #newChatDialog class="panel chat-new-dialog" aria-labelledby="chat-dialog-title" (close)="markVisible()">
+    <div class="sidebar-heading">
+      <h2 id="chat-dialog-title">Nuevo chat</h2>
+      <button type="button" class="btn btn-outline" (click)="closeNewChat()">Cerrar</button>
+    </div>
+    <ng-container *ngTemplateOutlet="newChatForm; context: { inputId: 'chat-dialog-recipient' }"></ng-container>
+  </dialog>
+
+  <ng-template #newChatForm let-inputId="inputId">
+    <form #startForm="ngForm" (ngSubmit)="startForm.valid && startConversation()">
+      <div class="form-field">
+        <label [for]="inputId">Correo del destinatario</label>
+        <input [id]="inputId" name="email" type="email" email required maxlength="150" autocomplete="off"
+          [(ngModel)]="email" placeholder="correo@ejemplo.com">
+      </div>
+      <p *ngIf="startError" class="chat-error" role="alert">{{ startError }}</p>
+      <button type="submit" class="btn btn-primary" [disabled]="starting || !startForm.valid">{{ starting ? 'Abriendo…' : 'Abrir conversación' }}</button>
+    </form>
+  </ng-template>
+</section>

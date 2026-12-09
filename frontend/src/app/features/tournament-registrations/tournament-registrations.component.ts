@@ -124,6 +124,12 @@ export class TournamentRegistrationsComponent implements OnInit {
         this.teamId = null;
         this.teamRegistrations = [];
       }
+      if (this.tournamentId !== null) {
+        const selectedTeamIds = [...this.selectedTeamIds];
+        await this.selectTournament();
+        const eligibleTeamIds = new Set(this.eligibleAssociations.map(association => association.teamId));
+        this.selectedTeamIds = selectedTeamIds.filter(teamId => eligibleTeamIds.has(teamId));
+      }
     } catch (error: unknown) {
       this.error = this.api.errorMessage(error);
     } finally { this.loadingCatalog = false; }
@@ -137,7 +143,10 @@ export class TournamentRegistrationsComponent implements OnInit {
     this.tournamentRegistrations = [];
     this.sportAssociations = [];
     const tournament = this.selectedTournament;
-    if (!tournament) return;
+    if (!tournament) {
+      this.loadingTournament = false;
+      return;
+    }
 
     this.loadingTournament = true;
     try {

@@ -26,6 +26,8 @@ public class BusinessPermissionsInitializer implements ApplicationRunner {
 
     private static final String OPTION = "seed-business-permissions";
     private static final String OWN_PROFILES_OPTION = "seed-own-profile-permissions";
+    private static final String TEAM_FOLLOWS_OPTION = "seed-team-follow-permissions";
+    private static final String DIRECT_CHAT_OPTION = "seed-direct-chat-permissions";
     private static final List<Definition> OWN_PROFILE_PERMISSIONS = List.of(
             new Definition("OwnProfiles", "/negocio/me/profiles", "GET"),
             new Definition("OwnProfiles", "/negocio/me/profiles", "PUT"),
@@ -41,6 +43,22 @@ public class BusinessPermissionsInitializer implements ApplicationRunner {
                     "TicketReservation",
                     "/negocio/me/ticket-reservations/{reservationId}/cancel",
                     "PATCH")
+    );
+    private static final List<Definition> USER_TEAM_FOLLOW_PERMISSIONS = List.of(
+            new Definition("HinchaTeamFollow", "/negocio/me/team-follows/available-teams", "GET"),
+            new Definition("HinchaTeamFollow", "/negocio/me/team-follows", "GET"),
+            new Definition("HinchaTeamFollow", "/negocio/me/team-follows/{teamId}", "PUT"),
+            new Definition("HinchaTeamFollow", "/negocio/me/team-follows/{teamId}", "DELETE")
+    );
+    private static final Definition ADMIN_TEAM_FOLLOW_PERMISSION =
+            new Definition("HinchaTeamFollow", "/negocio/teams/{teamId}/followers", "GET");
+    private static final List<Definition> DIRECT_CHAT_PERMISSIONS = List.of(
+            new Definition("DirectChat", "/comunicacion/me/chat/conversations", "POST"),
+            new Definition("DirectChat", "/comunicacion/me/chat/conversations", "GET"),
+            new Definition("DirectChat", "/comunicacion/me/chat/conversations/{conversationId}/messages", "GET"),
+            new Definition("DirectChat", "/comunicacion/me/chat/socket-ticket", "POST"),
+            new Definition("DirectChat", "/comunicacion/me/chat/conversations/{conversationId}/read", "PUT"),
+            new Definition("DirectChat", "/comunicacion/me/chat/conversations/{conversationId}/peer-photo", "GET")
     );
     private static final List<Definition> CATALOG = List.of(
             new Definition("Sport", "/negocio/sports", "POST"),
@@ -80,6 +98,10 @@ public class BusinessPermissionsInitializer implements ApplicationRunner {
             new Definition("Tournament", "/negocio/tournaments/{id}", "GET"),
             new Definition("Tournament", "/negocio/tournaments/{id}", "PATCH"),
             new Definition("Tournament", "/negocio/tournaments/{id}", "DELETE"),
+            new Definition("TournamentRegistration", "/negocio/tournaments/{tournamentId}/registrations", "POST"),
+            new Definition("TournamentRegistration", "/negocio/tournaments/{tournamentId}/registrations", "GET"),
+            new Definition("TournamentRegistration", "/negocio/teams/{teamId}/registrations", "GET"),
+            new Definition("TournamentRegistration", "/negocio/tournaments/{tournamentId}/registrations/{teamId}", "DELETE"),
             new Definition("TournamentOverview", "/negocio/tournaments/{tournamentId}/overview", "GET"),
             new Definition("MatchResult", "/negocio/tournaments/{tournamentId}/matches/{matchId}/result", "POST"),
             new Definition("MatchResult", "/negocio/tournaments/{tournamentId}/matches/{matchId}/result", "GET"),
@@ -147,7 +169,37 @@ public class BusinessPermissionsInitializer implements ApplicationRunner {
             new Definition("TournamentPhase", "/negocio/phases/{id}", "DELETE"),
             new Definition("GroupTeam", "/negocio/groups/{groupId}/teams", "POST"),
             new Definition("GroupTeam", "/negocio/groups/{groupId}/teams", "GET"),
-            new Definition("GroupTeam", "/negocio/groups/{groupId}/teams/{teamId}", "DELETE")
+            new Definition("GroupTeam", "/negocio/groups/{groupId}/teams/{teamId}", "DELETE"),
+            new Definition("MatchTracking", "/negocio/tournaments/{tournamentId}/matches/{matchId}/tracking", "POST"),
+            new Definition("MatchTracking", "/negocio/tournaments/{tournamentId}/matches/{matchId}/tracking", "GET"),
+            new Definition("MatchTracking", "/negocio/tournaments/{tournamentId}/matches/{matchId}/tracking/eligible-players", "GET"),
+            new Definition("MatchTracking", "/negocio/tournaments/{tournamentId}/matches/{matchId}/tracking/participants", "PUT"),
+            new Definition("MatchTracking", "/negocio/tournaments/{tournamentId}/matches/{matchId}/tracking/ball", "PUT"),
+            new Definition("MatchTracking", "/negocio/tournaments/{tournamentId}/matches/{matchId}/tracking/positions", "POST"),
+            new Definition("MatchTracking", "/negocio/tournaments/{tournamentId}/matches/{matchId}/tracking/positions", "GET"),
+            new Definition("MatchTracking", "/negocio/tournaments/{tournamentId}/matches/{matchId}/tracking/stream", "GET"),
+            new Definition("MatchTracking", "/negocio/tournaments/{tournamentId}/matches/{matchId}/tracking/finish", "PATCH"),
+            new Definition("PaymentMethod", "/negocio/fans/{fanId}/payment-methods", "POST"),
+            new Definition("PaymentMethod", "/negocio/fans/{fanId}/payment-methods", "GET"),
+            new Definition("PaymentMethod", "/negocio/fans/{fanId}/payment-methods/{id}", "GET"),
+            new Definition("PaymentMethod", "/negocio/fans/{fanId}/payment-methods/{id}", "PATCH"),
+            new Definition("PaymentMethod", "/negocio/fans/{fanId}/payment-methods/{id}", "DELETE"),
+            new Definition("MatchBetting", "/negocio/betting/matches", "GET"),
+            new Definition("MatchBetting", "/negocio/matches/{matchId}/betting", "POST"),
+            new Definition("MatchBetting", "/negocio/matches/{matchId}/betting", "GET"),
+            new Definition("MatchBetting", "/negocio/matches/{matchId}/betting", "PATCH"),
+            new Definition("MatchBetting", "/negocio/matches/{matchId}/bets", "GET"),
+            new Definition("Bet", "/negocio/fans/{fanId}/bets", "POST"),
+            new Definition("Bet", "/negocio/fans/{fanId}/bets", "GET"),
+            new Definition("Bet", "/negocio/fans/{fanId}/bets/{id}", "GET"),
+            new Definition("Bet", "/negocio/fans/{fanId}/bets/{id}", "PATCH"),
+            new Definition("BetSettlement", "/negocio/fans/{fanId}/bet-settlements", "GET"),
+            new Definition("BetSettlement", "/negocio/fans/{fanId}/bets/{id}/settlement", "GET"),
+            new Definition("BetSettlement", "/negocio/fans/{fanId}/bets/{id}/cancel", "PATCH"),
+            new Definition("BetNotification", "/negocio/fans/{fanId}/bet-notifications", "GET"),
+            new Definition("BetNotification", "/negocio/fans/{fanId}/bet-notifications/{id}/read", "PATCH"),
+            new Definition("BetSettlement", "/negocio/matches/{matchId}/bets/settlements", "GET"),
+            new Definition("BetSettlement", "/negocio/matches/{matchId}/bets/settlement", "POST")
     );
 
     private final PermissionRepository permissionRepository;
@@ -159,7 +211,15 @@ public class BusinessPermissionsInitializer implements ApplicationRunner {
     public void run(ApplicationArguments args) {
         if (args.containsOption(OWN_PROFILES_OPTION)) {
             validateFlag(args, OWN_PROFILES_OPTION);
-            seedOwnProfilePermissions();
+            seedNewUserPermissions(OWN_PROFILE_PERMISSIONS);
+        }
+        if (args.containsOption(TEAM_FOLLOWS_OPTION)) {
+            validateFlag(args, TEAM_FOLLOWS_OPTION);
+            seedTeamFollowPermissions();
+        }
+        if (args.containsOption(DIRECT_CHAT_OPTION)) {
+            validateFlag(args, DIRECT_CHAT_OPTION);
+            seedNewUserPermissions(DIRECT_CHAT_PERMISSIONS);
         }
         if (!args.containsOption(OPTION)) {
             return;
@@ -181,15 +241,33 @@ public class BusinessPermissionsInitializer implements ApplicationRunner {
         }
     }
 
-    private void seedOwnProfilePermissions() {
+    private void seedNewUserPermissions(List<Definition> definitions) {
         Role user = roleRepository.findByNameIgnoreCaseForUpdate(AuthService.DEFAULT_ROLE)
                 .orElseThrow(() -> new IllegalStateException(
                         "No existe el rol base Usuario; revisa la inicializacion de seguridad"));
-        for (Definition definition : OWN_PROFILE_PERMISSIONS) {
-            // Grant only when introducing the permission. Existing permissions may have been revoked.
-            if (permissionRepository.findByUrlAndMethod(definition.url(), definition.method()).isEmpty()) {
-                grant(user, createPermission(definition));
-            }
+        for (Definition definition : definitions) {
+            grantNewPermission(user, definition);
+        }
+    }
+
+    private void seedTeamFollowPermissions() {
+        Role user = roleRepository.findByNameIgnoreCaseForUpdate(AuthService.DEFAULT_ROLE)
+                .orElseThrow(() -> new IllegalStateException(
+                        "No existe el rol base Usuario; revisa la inicializacion de seguridad"));
+        Role administrator = roleRepository.findByNameIgnoreCaseForUpdate(AuthService.ADMIN_ROLE)
+                .orElseThrow(() -> new IllegalStateException(
+                        "No existe el rol base Administrador; revisa la inicializacion de seguridad"));
+
+        for (Definition definition : USER_TEAM_FOLLOW_PERMISSIONS) {
+            grantNewPermission(user, definition);
+        }
+        grantNewPermission(administrator, ADMIN_TEAM_FOLLOW_PERMISSION);
+    }
+
+    private void grantNewPermission(Role role, Definition definition) {
+        // Grant only when introducing the permission. Existing permissions may have been revoked.
+        if (permissionRepository.findByUrlAndMethod(definition.url(), definition.method()).isEmpty()) {
+            grant(role, createPermission(definition));
         }
     }
 

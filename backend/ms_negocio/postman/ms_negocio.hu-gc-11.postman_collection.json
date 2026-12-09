@@ -1,0 +1,351 @@
+{
+  "info": {
+    "name": "ms_negocio - HU-GC-11 Liquidacion de apuestas",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3001"
+    },
+    {
+      "key": "token",
+      "value": ""
+    },
+    {
+      "key": "fanId",
+      "value": "1"
+    },
+    {
+      "key": "matchId",
+      "value": "1"
+    },
+    {
+      "key": "tournamentId",
+      "value": "1"
+    },
+    {
+      "key": "betId",
+      "value": "1"
+    },
+    {
+      "key": "paymentMethodId",
+      "value": "1"
+    }
+  ],
+  "item": [
+    {
+      "name": "Registrar apuesta (notifica al aficionado)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/negocio/fans/{{fanId}}/bets",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "negocio",
+            "fans",
+            "{{fanId}}",
+            "bets"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"matchId\": \"{{matchId}}\",\n  \"selection\": \"home\",\n  \"stake\": 10000,\n  \"paymentMethodId\": \"{{paymentMethodId}}\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Cancelar apuesta propia (solo con el partido sin iniciar)",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/negocio/fans/{{fanId}}/bets/{{betId}}/cancel",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "negocio",
+            "fans",
+            "{{fanId}}",
+            "bets",
+            "{{betId}}",
+            "cancel"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Modificar apuesta (409 si ya esta liquidada o cancelada)",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/negocio/fans/{{fanId}}/bets/{{betId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "negocio",
+            "fans",
+            "{{fanId}}",
+            "bets",
+            "{{betId}}"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"stake\": 15000\n}"
+        }
+      }
+    },
+    {
+      "name": "Liquidacion de una apuesta propia",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/negocio/fans/{{fanId}}/bets/{{betId}}/settlement",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "negocio",
+            "fans",
+            "{{fanId}}",
+            "bets",
+            "{{betId}}",
+            "settlement"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Liquidacion de todas mis apuestas",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/negocio/fans/{{fanId}}/bet-settlements",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "negocio",
+            "fans",
+            "{{fanId}}",
+            "bet-settlements"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Liquidacion de mis apuestas ganadas",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/negocio/fans/{{fanId}}/bet-settlements?status=won",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "negocio",
+            "fans",
+            "{{fanId}}",
+            "bet-settlements"
+          ],
+          "query": [
+            {
+              "key": "status",
+              "value": "won"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Mis apuestas (HU-GC-11, con liquidacion almacenada)",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/negocio/fans/{{fanId}}/bets",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "negocio",
+            "fans",
+            "{{fanId}}",
+            "bets"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Administrador: liquidar apuestas de un partido (idempotente)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/negocio/matches/{{matchId}}/bets/settlement",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "negocio",
+            "matches",
+            "{{matchId}}",
+            "bets",
+            "settlement"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Administrador: liquidaciones de un partido",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/negocio/matches/{{matchId}}/bets/settlements",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "negocio",
+            "matches",
+            "{{matchId}}",
+            "bets",
+            "settlements"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Finalizar partido (liquida automaticamente)",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/negocio/tournaments/{{tournamentId}}/matches/{{matchId}}/status",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "negocio",
+            "tournaments",
+            "{{tournamentId}}",
+            "matches",
+            "{{matchId}}",
+            "status"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"finished\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Cancelar partido (anula apuestas y devuelve lo apostado)",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/negocio/tournaments/{{tournamentId}}/matches/{{matchId}}/status",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "negocio",
+            "tournaments",
+            "{{tournamentId}}",
+            "matches",
+            "{{matchId}}",
+            "status"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"cancelled\"\n}"
+        }
+      }
+    }
+  ]
+}

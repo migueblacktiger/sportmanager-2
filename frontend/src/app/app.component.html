@@ -1,7 +1,7 @@
-<div class="app-shell" [class.admin-shell]="isAdminPage()">
+<div class="app-shell" [class.admin-shell]="isAdminPage()" [directChatSession]="canOpenChat ? session?.token ?? null : null">
   <aside class="sidebar" [class.mobile-open]="mobileMenu">
     <button class="brand" (click)="nav('home')"><span class="brand-mark">⚽</span><span><b><i>SPORT</i>MANAGER</b><small>PLATAFORMA DEPORTIVA</small></span></button>
-    <nav class="main-nav">
+    <nav class="main-nav" [teamFollowsSession]="session?.token ?? null">
       <div class="nav-label">PLATAFORMA</div>
       <button [class.active]="page==='dashboard'||page==='home'" (click)="nav('dashboard')"><span>⌂</span> Dashboard</button>
       <button [class.active]="page==='teams'" (click)="nav('teams')"><span>♧</span> Equipos</button>
@@ -15,30 +15,71 @@
         <button (click)="openCompetitionSection('results')">Resultados y anotaciones</button>
         <button (click)="openCompetitionSection('overview')">Desarrollo del torneo</button>
       </div>
+      <div class="nav-label">SEGUIMIENTO Y SERVICIOS</div>
+      <button *ngIf="session" [class.active]="page==='tracking'" (click)="nav('tracking')"><span>◉</span> Seguimiento deportivo</button>
+      <button [class.active]="page==='betting'" (click)="nav('betting')"><span>◇</span> {{isAdmin?'Administrar apuestas':'Apuestas deportivas'}}</button>
+      <button *ngIf="!isAdmin" [class.active]="page==='payment-methods'" (click)="nav('payment-methods')"><span>▣</span> Métodos de pago</button>
       <button [class.active]="page==='registrations'" (click)="nav('registrations')"><span>☷</span> Inscripciones</button>
       <button [class.active]="page==='players'" (click)="nav('players')"><span>♙</span> Jugadores</button>
       <button [class.active]="page==='player-skills'" (click)="nav('player-skills')"><span>✦</span> Habilidades de jugadores</button>
       <button [class.active]="page==='player-sports-profile'" (click)="nav('player-sports-profile')"><span>◉</span> Perfil de jugador</button>
       <button [class.active]="page==='profile'" (click)="nav('profile')"><span>☆</span> Perfil deportivo</button>
       <button *ngIf="session" [class.active]="page==='own-profiles'" (click)="nav('own-profiles')"><span aria-hidden="true">✓</span> Mis perfiles</button>
+      <button *ngIf="canFollowTeams" [class.active]="page==='team-follows'" (click)="nav('team-follows')"><span aria-hidden="true">☆</span> Mis equipos seguidos</button>
+      <button *ngIf="canOpenChat" [class.active]="page==='direct-chat'" (click)="nav('direct-chat')"><span aria-hidden="true">◫</span> Chat <span class="chat-nav-count" *ngIf="chatInbox.totalUnread">{{chatInbox.totalUnread}}</span></button>
       <button *ngIf="session" [class.active]="page==='security-settings'" (click)="nav('security-settings')"><span>◇</span> Seguridad de cuenta</button>
       <div class="nav-label admin-label" *ngIf="isAdmin">ADMINISTRACIÓN</div>
+      <button *ngIf="isAdmin" [class.active]="page==='team-followers'" (click)="nav('team-followers')"><span aria-hidden="true">♧</span> Seguidores de equipos</button>
       <button *ngIf="isAdmin" [class.active]="page==='venues'" (click)="nav('venues')"><span>▣</span> Escenarios deportivos</button>
       <button *ngIf="isAdmin" [class.active]="page==='tournament-venues'" (click)="nav('tournament-venues')"><span>♜</span> Escenarios de torneos</button>
       <button *ngIf="isAdmin" [class.active]="page==='venue-localities'" (click)="nav('venue-localities')"><span>▤</span> Localidades deportivas</button>
       <button *ngIf="isAdmin" [class.active]="isSecurityAdminPage()" (click)="openAdmin()"><span>♢</span> Seguridad</button>
     </nav>
-    <div class="sidebar-bottom"><div class="season"><span class="green-dot"></span><div><small>Temporada activa</small><b>2026</b></div><span class="chevron">⌄</span></div><div class="session"><span class="avatar small-avatar">{{myInitials}}</span><div><b>{{displayName}}</b><small>{{displayRole}}</small></div><span class="online-dot" *ngIf="session"></span></div></div>
+    <div class="sidebar-bottom"><div class="season"><span class="green-dot"></span><div><small>Temporada activa</small><b>2026</b></div><span class="chevron">⌄</span></div><div class="session"><span class="avatar small-avatar"><img *ngIf="myPhotoUrl; else sidebarAvatarInitials" [src]="myPhotoUrl" alt=""><ng-template #sidebarAvatarInitials>{{myInitials}}</ng-template></span><div><b>{{displayName}}</b><small>{{displayRole}}</small></div><span class="online-dot" *ngIf="session"></span></div></div>
   </aside>
-  <main class="main-area">
+  <main class="main-area" [class.chat-layout]="page==='direct-chat' && canOpenChat">
     <header class="topbar">
       <button class="hamburger" (click)="mobileMenu=!mobileMenu">☰</button>
-      <div class="breadcrumb"><span>SportManager</span><span>/</span><b>{{page==='role-permissions'?'Asignar permisos':page==='sports'?'Deportes':page==='tournaments'?'Torneos':page==='competitions'?'Gestión de competencias':page==='venues'?'Escenarios deportivos':page==='tournament-venues'?'Escenarios de torneos':page==='venue-localities'?'Localidades deportivas':page==='registrations'?'Inscripciones':page==='player-skills'?'Habilidades de jugadores':page==='player-sports-profile'?'Perfil deportivo del jugador':page==='users'?'Usuarios':page==='roles'?'Roles':page==='permissions'?'Permisos':page==='login'?'Iniciar sesión':page==='register'?'Crear cuenta':page==='reset-password'?'Nueva contraseña':page==='forgot'?'Recuperar contraseña':page==='verify-email'?'Verificar correo':page==='home'?'Inicio':page==='teams'?'Equipos':page==='players'?'Jugadores':page==='security-settings'?'Seguridad de cuenta':page==='two-factor'?'Verificación 2FA':page==='own-profiles'?'Mis perfiles':page==='profile'?'Perfil deportivo':'Dashboard'}}</b></div>
+      <div class="breadcrumb"><span>SportManager</span><span>/</span><b>{{page==='role-permissions'?'Asignar permisos':page==='sports'?'Deportes':page==='tournaments'?'Torneos':page==='competitions'?'Gestión de competencias':page==='venues'?'Escenarios deportivos':page==='tournament-venues'?'Escenarios de torneos':page==='venue-localities'?'Localidades deportivas':page==='registrations'?'Inscripciones':page==='player-skills'?'Habilidades de jugadores':page==='player-sports-profile'?'Perfil deportivo del jugador':page==='users'?'Usuarios':page==='roles'?'Roles':page==='permissions'?'Permisos':page==='login'?'Iniciar sesión':page==='register'?'Crear cuenta':page==='reset-password'?'Nueva contraseña':page==='forgot'?'Recuperar contraseña':page==='verify-email'?'Verificar correo':page==='home'?'Inicio':page==='teams'?'Equipos':page==='players'?'Jugadores':page==='security-settings'?'Seguridad de cuenta':page==='two-factor'?'Verificación 2FA':page==='own-profiles'?'Mis perfiles':page==='direct-chat'?'Chat privado':page==='team-follows'?'Mis equipos seguidos':page==='team-followers'?'Seguidores de equipos':page==='profile'?'Perfil deportivo':page==='tracking'?'Seguimiento deportivo':page==='payment-methods'?'Métodos de pago':page==='betting'?'Apuestas deportivas':'Dashboard'}}</b></div>
       <div class="top-actions">
-        <button class="icon-button" (click)="showToast('No tienes notificaciones nuevas.')">♧<span class="notification-dot">3</span></button>
+        <div class="notification-menu" *ngIf="session">
+          <button type="button" class="icon-button notification-trigger" aria-label="Notificaciones" aria-haspopup="dialog" [attr.aria-expanded]="notificationsOpen" (click)="toggleNotifications()">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>
+            <span class="notification-dot" *ngIf="combinedUnread">{{combinedUnread > 99 ? '99+' : combinedUnread}}</span>
+          </button>
+          <section class="notification-panel" *ngIf="notificationsOpen" role="dialog" aria-label="Notificaciones">
+            <header class="notification-panel-header">
+              <div><h2>Notificaciones</h2><small>{{combinedUnread}} sin leer</small></div>
+              <button type="button" class="notification-refresh" [disabled]="notificationsLoading" (click)="loadNotifications()" aria-label="Actualizar notificaciones">↻</button>
+            </header>
+            <p class="notification-state" *ngIf="notificationsLoading && !notifications.length">Cargando notificaciones...</p>
+            <p class="notification-state notification-error" *ngIf="notificationsError" role="alert">{{notificationsError}}</p>
+            <p class="notification-state" *ngIf="!notificationsLoading && !notificationsError && !notifications.length && !chatInbox.totalUnread">No tienes notificaciones.</p>
+            <article class="notification-entry unread" *ngFor="let chat of chatInbox.unread">
+              <button type="button" class="notification-content" (click)="openChatNotification(chat.id)">
+                <span class="notification-category">Chat</span>
+                <b>{{chat.peerName || 'Usuario ' + chat.peerUserId}}</b>
+                <span>{{chat.unreadCount}} sin leer</span>
+                <small>{{chat.lastMessage?.createdAt | date:'short'}}</small>
+              </button>
+            </article>
+            <article class="notification-entry" *ngFor="let notification of notifications" [class.unread]="!notification.readAt">
+              <button type="button" class="notification-content" (click)="openNotification(notification)">
+                <span class="notification-category">Apuestas</span>
+                <b>{{notification.title}}</b>
+                <span>{{notification.message}}</span>
+                <small>{{notification.createdAt | date:'short'}}</small>
+              </button>
+              <button type="button" class="notification-read" *ngIf="!notification.readAt" (click)="markNotificationRead(notification)">Marcar leída</button>
+            </article>
+            <footer class="notification-panel-footer" *ngIf="notifications.length">
+              <button type="button" (click)="nav('betting'); notificationsOpen=false">Ver apuestas y notificaciones</button>
+            </footer>
+          </section>
+        </div>
         <div class="top-user account-menu" *ngIf="session">
           <button type="button" class="account-menu-trigger" aria-haspopup="menu" [attr.aria-expanded]="profileMenuOpen" aria-controls="account-menu" (click)="profileMenuOpen=!profileMenuOpen">
-            <span class="avatar">{{myInitials}}</span>
+            <span class="avatar"><img *ngIf="myPhotoUrl; else headerAvatarInitials" [src]="myPhotoUrl" alt=""><ng-template #headerAvatarInitials>{{myInitials}}</ng-template></span>
             <span><b>{{displayName}}</b><small>{{displayRole}}</small></span>
             <span class="account-menu-chevron" aria-hidden="true">⌄</span>
           </button>
@@ -172,6 +213,9 @@
   <div class="recovery-footer"><button type="button" class="text-button recovery-back" (click)="nav('login')">← Volver a iniciar sesión</button></div>
 </ng-container></div></section>
       <section *ngIf="page==='dashboard'" class="dashboard-page"><div class="page-heading"><div><span class="eyebrow">MI ESPACIO DEPORTIVO</span><h1>¡Vamos a jugar, {{firstName}}! <span>✦</span></h1><p>Este es el resumen de lo que sucede en tu plataforma.</p></div><button class="btn btn-primary" (click)="nav('sports')">＋ Explorar deportes</button></div><div class="welcome-banner"><div><span class="eyebrow">TEMPORADA 2026</span><h2>El próximo gran momento<br>empieza aquí.</h2><p>Administra tus disciplinas y mantén a tu comunidad en movimiento.</p><button class="btn btn-primary" (click)="nav('sports')">Gestionar deportes →</button></div><div class="banner-ball">⚽</div></div><div class="stats-grid"><div class="stat-card"><span class="stat-icon">⚽</span><small>Deportes registrados</small><button class="text-button" (click)="nav('sports')">Ver catálogo</button><em>Consultar deportes registrados</em></div><div class="stat-card"><span class="stat-icon cyan">♧</span><small>Equipos registrados</small><button class="text-button" (click)="nav('teams')">Ver equipos</button><em>Consultar información de equipos</em></div><div class="stat-card"><span class="stat-icon purple">♙</span><small>Deportistas</small><b>1.284</b><em>+8,4% este mes</em></div><div class="stat-card"><span class="stat-icon orange">♜</span><small>Competencias</small><b>12</b><em>4 próximas a iniciar</em></div></div><div class="content-grid"><div class="panel"><div class="panel-heading"><div><h3>Accesos rápidos</h3><p>Continúa con tus tareas habituales.</p></div></div><div class="quick-grid"><button (click)="nav('sports')"><span>⚽</span><b>Deportes</b><small>Disciplinas y subdeportes</small><i>→</i></button><button (click)="nav('teams')"><span>♧</span><b>Equipos</b><small>Información y estado</small><i>→</i></button><button (click)="nav('players')"><span>♙</span><b>Jugadores</b><small>Perfiles de deportistas</small><i>→</i></button><button (click)="nav('profile')"><span>☆</span><b>Mi perfil</b><small>Datos personales</small><i>→</i></button></div></div><div class="panel activity"><div class="panel-heading"><div><h3>Actividad reciente</h3><p>Lo último de tu plataforma.</p></div><button class="text-button" (click)="showToast('No hay más actividad en los datos de demostración.')">Ver todo</button></div><div class="activity-row"><span class="activity-symbol">⚽</span><div><b>Temporada de fútbol abierta</b><small>Inscripciones disponibles · Hoy</small></div><span class="status-pill active">Nuevo</span></div><div class="activity-row"><span class="activity-symbol cyan">♧</span><div><b>Equipos actualizados</b><small>Los registros están al día · Ayer</small></div></div><div class="activity-row"><span class="activity-symbol purple">☆</span><div><b>Tu perfil deportivo</b><small>Completa tu información · Esta semana</small></div></div></div></div></section>
+      <app-match-tracking *ngIf="page==='tracking'" [fanId]="session?.user?.id ?? 0" [admin]="isAdmin"></app-match-tracking>
+      <app-payment-methods *ngIf="page==='payment-methods'" [fanId]="session?.user?.id ?? 0"></app-payment-methods>
+      <app-betting *ngIf="page==='betting'" [fanId]="session?.user?.id ?? 0" [admin]="isAdmin"></app-betting>
       <app-sports-management *ngIf="page==='sports'"></app-sports-management>
       <app-tournaments-management *ngIf="page==='tournaments'"></app-tournaments-management>
       <app-tournament-registrations *ngIf="page==='registrations'"></app-tournament-registrations>
@@ -244,12 +288,18 @@
       <app-players-management *ngIf="page==='players'"></app-players-management>
       <app-player-skills-management *ngIf="page==='player-skills'"></app-player-skills-management>
       <app-player-sports-profile *ngIf="page==='player-sports-profile'"></app-player-sports-profile>
-      <app-own-profiles *ngIf="session && page==='own-profiles'"></app-own-profiles>
+      <app-own-profiles *ngIf="session && page==='own-profiles'" (hinchaConfirmed)="confirmHinchaForTeamFollows()" (profilesConfirmed)="confirmChatProfiles($event)"></app-own-profiles>
+      <ng-container *ngIf="session as chatSession">
+        <app-direct-chat *ngIf="page==='direct-chat' && canOpenChat" [sessionKey]="chatSession.token" [canStart]="canFollowTeams" [openConversationId]="chatInbox.requestedConversation()"></app-direct-chat>
+      </ng-container>
+      <app-team-follows *ngIf="page==='team-follows' && canFollowTeams"></app-team-follows>
+      <app-team-followers *ngIf="page==='team-followers' && isAdmin"></app-team-followers>
       <app-competitions-management *ngIf="page==='competitions'" [initialSection]="competitionSection"></app-competitions-management>
+      <app-profile-photo *ngIf="page==='profile'" (photoChanged)="refreshMyProfilePhoto()"></app-profile-photo>
+      <section *ngIf="page==='profile'" class="profile-page"><div class="page-heading"><div><span class="eyebrow">MI CUENTA</span><h1>Mi perfil deportivo</h1><p>Mantén actualizados tus datos personales.</p></div></div><div class="panel profile-panel"><div class="profile-head"><span class="avatar big-avatar"><img *ngIf="myPhotoUrl; else profileAvatarInitials" [src]="myPhotoUrl" alt=""><ng-template #profileAvatarInitials>{{myInitials}}</ng-template></span><div><h3>{{displayName}}</h3><small class="muted">{{displayRole}}</small></div></div><div class="inline-notice error" *ngIf="profileError"><span>⚠</span>{{profileError}}</div><div class="form-grid"><div class="form-field"><label>Nombre completo <b>*</b></label><input [(ngModel)]="profileForm.name" placeholder="Tu nombre"></div><div class="form-field"><label>Correo electrónico <b>*</b></label><input [(ngModel)]="profileForm.email" type="email" placeholder="nombre@correo.com"></div><div class="form-field"><label>Teléfono</label><input [(ngModel)]="profileForm.phone" placeholder="Ej. 3001234567"></div><div class="form-field"><label>Fecha de nacimiento</label><input [(ngModel)]="profileForm.birthDate" type="date"></div><div class="form-field full-field"><label>Nueva contraseña (opcional)</label><input [(ngModel)]="profileForm.password" type="password" placeholder="Déjala vacía para conservar la actual"><small>Mínimo 8 caracteres</small></div><div class="form-field full-field"><label>Contraseña actual (para cambiar correo o contraseña)</label><input [(ngModel)]="profileForm.currentPassword" type="password" autocomplete="current-password" placeholder="Solo para cuentas con contraseña"><small>Con 2FA activo, desactívalo con su código antes de cambiar el correo.</small></div></div><div class="modal-actions"><button class="btn btn-primary" [disabled]="saving" (click)="saveMyProfile()">▣ Guardar cambios</button></div></div></section>
       <app-venues-management *ngIf="page==='venues'"></app-venues-management>
       <app-tournament-venues-management *ngIf="page==='tournament-venues'"></app-tournament-venues-management>
       <app-venue-localities-management *ngIf="page==='venue-localities'"></app-venue-localities-management>
-      <section *ngIf="page==='profile'" class="profile-page"><div class="page-heading"><div><span class="eyebrow">MI CUENTA</span><h1>Mi perfil deportivo</h1><p>Mantén actualizados tus datos personales.</p></div></div><div class="panel profile-panel"><div class="profile-head"><span class="avatar big-avatar">{{myInitials}}</span><div><h3>{{displayName}}</h3><small class="muted">{{displayRole}}</small></div></div><div class="inline-notice error" *ngIf="profileError"><span>⚠</span>{{profileError}}</div><div class="form-grid"><div class="form-field"><label>Nombre completo <b>*</b></label><input [(ngModel)]="profileForm.name" placeholder="Tu nombre"></div><div class="form-field"><label>Correo electrónico <b>*</b></label><input [(ngModel)]="profileForm.email" type="email" placeholder="nombre@correo.com"></div><div class="form-field"><label>Teléfono</label><input [(ngModel)]="profileForm.phone" placeholder="Ej. 3001234567"></div><div class="form-field"><label>Fecha de nacimiento</label><input [(ngModel)]="profileForm.birthDate" type="date"></div><div class="form-field full-field"><label>Nueva contraseña (opcional)</label><input [(ngModel)]="profileForm.password" type="password" placeholder="Déjala vacía para conservar la actual"><small>Mínimo 8 caracteres</small></div><div class="form-field full-field"><label>Contraseña actual (para cambiar correo o contraseña)</label><input [(ngModel)]="profileForm.currentPassword" type="password" autocomplete="current-password" placeholder="Solo para cuentas con contraseña"><small>Con 2FA activo, desactívalo con su código antes de cambiar el correo.</small></div></div><div class="modal-actions"><button class="btn btn-primary" [disabled]="saving" (click)="saveMyProfile()">▣ Guardar cambios</button></div></div></section>
     </section>
     <footer class="footer"><span>© 2026 SportManager</span><span>Hecho para impulsar el deporte <b>✦</b></span><span class="environment">{{session?'CONECTADO · API':'SIN SESIÓN'}}</span></footer>
   </main>
@@ -258,3 +308,5 @@
 <div class="modal-backdrop" *ngIf="detailUser" (click)="closeUserDetail()"><div class="modal-card" (click)="$event.stopPropagation()"><div class="modal-heading"><div><span class="eyebrow">CENTRO DE CONTROL · SEGURIDAD</span><h2>Detalle del usuario</h2></div><button class="close-button" aria-label="Cerrar detalle" (click)="closeUserDetail()">×</button></div><div class="empty-state" *ngIf="detailLoading">Cargando información del usuario…</div><div class="inline-notice error" *ngIf="detailError"><span>⚠</span>{{detailError}}</div><ng-container *ngIf="userDetail as detail"><div class="form-grid"><div class="form-field"><label>Nombre completo</label><p>{{detail.name}}</p></div><div class="form-field"><label>Correo electrónico</label><p>{{detail.email}}</p></div><div class="form-field"><label>Teléfono</label><p>{{detail.profile?.phone || 'No registrado'}}</p></div><div class="form-field"><label>Fecha de nacimiento</label><p>{{detail.profile?.birthDate || 'No registrada'}}</p></div><div class="form-field full-field"><label>Roles asignados</label><p>{{roleNamesOfUser(detail.id)}}</p></div></div><div class="modal-actions"><button class="btn btn-outline" (click)="closeUserDetail()">Cerrar</button><button class="btn btn-primary" (click)="closeUserDetail();openEditUser(detail)">✎ Editar usuario</button></div></ng-container></div></div>
 <div class="modal-backdrop" *ngIf="roleModal" (click)="roleModal=false"><div class="modal-card" (click)="$event.stopPropagation()"><div class="modal-heading"><div><span class="eyebrow">CENTRO DE CONTROL · SEGURIDAD</span><h2>{{roleForm.id===null?'Nuevo rol':'Editar rol'}}</h2></div><button class="close-button" (click)="roleModal=false">×</button></div><div class="inline-notice error" *ngIf="formError"><span>⚠</span>{{formError}}</div><div class="form-grid"><div class="form-field full-field"><label>Nombre del rol <b>*</b></label><input [(ngModel)]="roleForm.name" maxlength="50" placeholder="Ej. Coordinador"></div><div class="form-field full-field"><label>Descripción <b>*</b></label><textarea [(ngModel)]="roleForm.description" maxlength="255" placeholder="Describe las responsabilidades del rol..."></textarea><small>{{roleForm.description.length}}/255 caracteres</small></div></div><div class="modal-actions"><button class="btn btn-outline" (click)="roleModal=false">Cancelar</button><button class="btn btn-primary" [disabled]="saving" (click)="saveRole()">▣ Guardar rol</button></div></div></div>
 <div class="toast" *ngIf="toast"><span>ⓘ</span>{{toast}}<button (click)="toast=''">×</button></div>
+
+<div *ngIf="chatInbox.toast()" class="chat-live-toast" role="status">{{chatInbox.toast()}}</div>

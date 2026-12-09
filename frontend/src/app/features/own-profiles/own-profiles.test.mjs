@@ -57,6 +57,8 @@ try {
       const session = { token: 'test-token', user: { name: 'Ana' }, roles: [] };
       component.nav = page => visited.push([page, storage.get('sportmanager.token'), component.session]);
       component.showToast = () => {};
+      component.loadNotifications = () => {};
+      component.loadMyProfilePhoto = () => {};
       component.onRegistrationSuccess(session);
       assert.deepEqual(visited, [['own-profiles', 'test-token', session]]);
       component.startSession(session, 'Bienvenida');
