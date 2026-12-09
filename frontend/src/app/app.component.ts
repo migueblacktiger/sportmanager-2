@@ -28,6 +28,8 @@ import { TeamFollowsComponent } from './features/hincha-team-follows/team-follow
 import { TeamFollowersComponent } from './features/hincha-team-follows/team-followers.component';
 import { CompetitionsManagementComponent } from './features/competitions/competitions-management.component';
 import { MatchTrackingComponent } from './features/match-tracking/match-tracking.component';
+import { TicketSalesAdminComponent } from './features/ticket-sales/ticket-sales-admin.component';
+import { TicketSalesComponent } from './features/ticket-sales/ticket-sales.component';
 import { PaymentMethodsComponent } from './features/payment-methods/payment-methods.component';
 import { BettingComponent } from './features/betting/betting.component';
 import { BetNotification, BettingApiService } from './features/betting/betting-api.service';
@@ -36,9 +38,9 @@ import { VenuesManagementComponent } from './features/venues/venues-management.c
 import { TournamentVenuesManagementComponent } from './features/tournament-venues/tournament-venues-management.component';
 import { VenueLocalitiesManagementComponent } from './features/venue-localities/venue-localities-management.component';
 
-type Page = 'home'|'login'|'register'|'forgot'|'reset-password'|'verify-email'|'two-factor'|'security-settings'|'dashboard'|'sports'|'teams'|'tournaments'|'registrations'|'players'|'player-skills'|'player-sports-profile'|'profile'|'own-profiles'|'team-follows'|'team-followers'|'direct-chat'|'users'|'roles'|'permissions'|'role-permissions'|'competitions'|'tracking'|'payment-methods'|'betting'|'venues'|'tournament-venues'|'venue-localities';
+type Page = 'home'|'login'|'register'|'forgot'|'reset-password'|'verify-email'|'two-factor'|'security-settings'|'dashboard'|'sports'|'teams'|'tournaments'|'registrations'|'players'|'player-skills'|'player-sports-profile'|'profile'|'own-profiles'|'team-follows'|'team-followers'|'direct-chat'|'users'|'roles'|'permissions'|'role-permissions'|'competitions'|'tracking'|'payment-methods'|'ticket-sales'|'ticket-sales-admin'|'betting'|'venues'|'tournament-venues'|'venue-localities';
 const PUBLIC_PAGES: Page[] = ['home','login','register','forgot','reset-password','verify-email','two-factor'];
-const ADMIN_PAGES: Page[] = ['users','roles','permissions','role-permissions','venues','tournament-venues','venue-localities','team-followers'];
+const ADMIN_PAGES: Page[] = ['users','roles','permissions','role-permissions','venues','tournament-venues','venue-localities','team-followers','ticket-sales-admin'];
 const ADMIN_SECURITY_PAGES: Page[] = ['users','roles','permissions','role-permissions'];
 const ADMIN_ROLE = 'administrador';
 @Component({
@@ -50,7 +52,7 @@ const ADMIN_ROLE = 'administrador';
     TournamentsManagementComponent, TournamentRegistrationsComponent, PlayersManagementComponent,
     PlayerSkillsManagementComponent, PlayerSportsProfileComponent, OwnProfilesComponent,
     HinchaAccessDirective, TeamFollowsComponent, TeamFollowersComponent, DirectChatComponent, DirectChatSessionDirective,
-    CompetitionsManagementComponent, MatchTrackingComponent, PaymentMethodsComponent,
+    CompetitionsManagementComponent, MatchTrackingComponent, PaymentMethodsComponent, TicketSalesComponent, TicketSalesAdminComponent,
     BettingComponent, ProfilePhotoComponent, VenuesManagementComponent,
     TournamentVenuesManagementComponent, VenueLocalitiesManagementComponent,
   ],
@@ -523,6 +525,7 @@ export class AppComponent implements OnInit, OnDestroy {
     }
     if(!PUBLIC_PAGES.includes(page) && !this.session){ this.page='login'; this.mobileMenu=false; this.showToast('Inicia sesión para continuar.'); return; }
     if(page==='team-follows' && !this.canFollowTeams){ this.mobileMenu=false; this.showToast('Completa tu perfil de Hincha para seguir equipos.'); return; }
+    if(page==='ticket-sales' && !this.canFollowTeams){ this.mobileMenu=false; this.showToast('Completa tu perfil de Hincha para reservar entradas.'); return; }
     if(page==='direct-chat' && !this.canOpenChat){ this.mobileMenu=false; this.showToast('Completa tu perfil Hincha o Jugador para usar el chat.'); return; }
     if(ADMIN_PAGES.includes(page) && !this.isAdmin){ this.mobileMenu=false; this.showToast('Necesitas el rol Administrador para acceder a las funciones de administración.'); return; }
     if(page===this.page && page==='role-permissions'){ this.mobileMenu=false; return; }

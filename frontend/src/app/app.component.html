@@ -26,6 +26,8 @@
       <button [class.active]="page==='profile'" (click)="nav('profile')"><span>☆</span> Perfil deportivo</button>
       <button *ngIf="session" [class.active]="page==='own-profiles'" (click)="nav('own-profiles')"><span aria-hidden="true">✓</span> Mis perfiles</button>
       <button *ngIf="canFollowTeams" [class.active]="page==='team-follows'" (click)="nav('team-follows')"><span aria-hidden="true">☆</span> Mis equipos seguidos</button>
+      <button *ngIf="canFollowTeams" [class.active]="page==='ticket-sales'" (click)="nav('ticket-sales')">Entradas</button>
+      <button *ngIf="isAdmin" [class.active]="page==='ticket-sales-admin'" (click)="nav('ticket-sales-admin')">Administrar entradas</button>
       <button *ngIf="canOpenChat" [class.active]="page==='direct-chat'" (click)="nav('direct-chat')"><span aria-hidden="true">◫</span> Chat <span class="chat-nav-count" *ngIf="chatInbox.totalUnread">{{chatInbox.totalUnread}}</span></button>
       <button *ngIf="session" [class.active]="page==='security-settings'" (click)="nav('security-settings')"><span>◇</span> Seguridad de cuenta</button>
       <div class="nav-label admin-label" *ngIf="isAdmin">ADMINISTRACIÓN</div>
@@ -40,7 +42,7 @@
   <main class="main-area" [class.chat-layout]="page==='direct-chat' && canOpenChat">
     <header class="topbar">
       <button class="hamburger" (click)="mobileMenu=!mobileMenu">☰</button>
-      <div class="breadcrumb"><span>SportManager</span><span>/</span><b>{{page==='role-permissions'?'Asignar permisos':page==='sports'?'Deportes':page==='tournaments'?'Torneos':page==='competitions'?'Gestión de competencias':page==='venues'?'Escenarios deportivos':page==='tournament-venues'?'Escenarios de torneos':page==='venue-localities'?'Localidades deportivas':page==='registrations'?'Inscripciones':page==='player-skills'?'Habilidades de jugadores':page==='player-sports-profile'?'Perfil deportivo del jugador':page==='users'?'Usuarios':page==='roles'?'Roles':page==='permissions'?'Permisos':page==='login'?'Iniciar sesión':page==='register'?'Crear cuenta':page==='reset-password'?'Nueva contraseña':page==='forgot'?'Recuperar contraseña':page==='verify-email'?'Verificar correo':page==='home'?'Inicio':page==='teams'?'Equipos':page==='players'?'Jugadores':page==='security-settings'?'Seguridad de cuenta':page==='two-factor'?'Verificación 2FA':page==='own-profiles'?'Mis perfiles':page==='direct-chat'?'Chat privado':page==='team-follows'?'Mis equipos seguidos':page==='team-followers'?'Seguidores de equipos':page==='profile'?'Perfil deportivo':page==='tracking'?'Seguimiento deportivo':page==='payment-methods'?'Métodos de pago':page==='betting'?'Apuestas deportivas':'Dashboard'}}</b></div>
+      <div class="breadcrumb"><span>SportManager</span><span>/</span><b>{{page==='role-permissions'?'Asignar permisos':page==='sports'?'Deportes':page==='tournaments'?'Torneos':page==='competitions'?'Gestión de competencias':page==='venues'?'Escenarios deportivos':page==='tournament-venues'?'Escenarios de torneos':page==='venue-localities'?'Localidades deportivas':page==='registrations'?'Inscripciones':page==='player-skills'?'Habilidades de jugadores':page==='player-sports-profile'?'Perfil deportivo del jugador':page==='users'?'Usuarios':page==='roles'?'Roles':page==='permissions'?'Permisos':page==='login'?'Iniciar sesión':page==='register'?'Crear cuenta':page==='reset-password'?'Nueva contraseña':page==='forgot'?'Recuperar contraseña':page==='verify-email'?'Verificar correo':page==='home'?'Inicio':page==='teams'?'Equipos':page==='players'?'Jugadores':page==='security-settings'?'Seguridad de cuenta':page==='two-factor'?'Verificación 2FA':page==='own-profiles'?'Mis perfiles':page==='direct-chat'?'Chat privado':page==='team-follows'?'Mis equipos seguidos':page==='team-followers'?'Seguidores de equipos':page==='profile'?'Perfil deportivo':page==='tracking'?'Seguimiento deportivo':page==='payment-methods'?'Métodos de pago':page==='ticket-sales'?'Entradas':page==='ticket-sales-admin'?'Administrar entradas':page==='betting'?'Apuestas deportivas':'Dashboard'}}</b></div>
       <div class="top-actions">
         <div class="notification-menu" *ngIf="session">
           <button type="button" class="icon-button notification-trigger" aria-label="Notificaciones" aria-haspopup="dialog" [attr.aria-expanded]="notificationsOpen" (click)="toggleNotifications()">
@@ -292,6 +294,10 @@
       <ng-container *ngIf="session as chatSession">
         <app-direct-chat *ngIf="page==='direct-chat' && canOpenChat" [sessionKey]="chatSession.token" [canStart]="canFollowTeams" [openConversationId]="chatInbox.requestedConversation()"></app-direct-chat>
       </ng-container>
+      <app-ticket-sales *ngIf="page==='ticket-sales' && canFollowTeams"
+        [sessionKey]="session?.token ?? ''" (manageMethods)="nav('payment-methods')"></app-ticket-sales>
+      <app-ticket-sales-admin *ngIf="page==='ticket-sales-admin' && isAdmin"
+        [sessionKey]="session?.token ?? ''"></app-ticket-sales-admin>
       <app-team-follows *ngIf="page==='team-follows' && canFollowTeams"></app-team-follows>
       <app-team-followers *ngIf="page==='team-followers' && isAdmin"></app-team-followers>
       <app-competitions-management *ngIf="page==='competitions'" [initialSection]="competitionSection"></app-competitions-management>

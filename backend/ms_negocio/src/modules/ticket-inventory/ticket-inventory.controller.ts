@@ -13,6 +13,11 @@ import { TicketInventoryService } from './ticket-inventory.service';
 export class TicketInventoryController {
   constructor(private readonly service: TicketInventoryService) {}
 
+  @Get('matches/:matchId/ticket-sale')
+  findSaleSetup(@Param('matchId', ParseIntPipe) matchId: number) {
+    return this.service.findSaleSetup(matchId);
+  }
+
   @Patch('matches/:matchId/ticket-sale')
   updateSale(
     @Param('matchId', ParseIntPipe) matchId: number,

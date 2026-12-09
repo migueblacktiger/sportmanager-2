@@ -576,6 +576,29 @@ class BusinessPermissionsInitializerTest {
         verifyNoInteractions(permissionRepository, roleRepository, rolePermissionRepository);
     }
 
+    @Test
+    void ticketSalesSeedOnlyGrantsNewTicketPermissionsToTheExpectedRoles() {
+        var user = role(81L, AuthService.DEFAULT_ROLE);
+        var administrator = role(82L, AuthService.ADMIN_ROLE);
+        when(roleRepository.findByNameIgnoreCaseForUpdate(AuthService.DEFAULT_ROLE)).thenReturn(Optional.of(user));
+        when(roleRepository.findByNameIgnoreCaseForUpdate(AuthService.ADMIN_ROLE)).thenReturn(Optional.of(administrator));
+        var revoked = existing("GET /negocio/me/ticket-reservations", "TicketReservation");
+        var args = new DefaultApplicationArguments("--seed-ticket-sales-permissions");
+        initializer.run(args);
+        assertEquals(15, permissions.size());
+        assertEquals(14, assignments.size());
+        assertFalse(assignments.containsKey(pair(user.getId(), revoked.getId())));
+        for (var key : permissions.keySet()) {
+            if (key.equals("GET /negocio/me/ticket-reservations")) continue;
+            var permission = permissions.get(key);
+            var role = key.contains("/negocio/matches/") ? administrator : user;
+            assertTrue(assignments.containsKey(pair(role.getId(), permission.getId())), key);
+        }
+        initializer.run(args);
+        assertEquals(14, assignments.size());
+        assertFalse(permissions.containsKey("GET /negocio/me/profiles"));
+    }
+
     private Map<String, String> permissionModels(Map<String, String> expected) {
         Map<String, String> result = new LinkedHashMap<>();
         expected.keySet().forEach(key -> {

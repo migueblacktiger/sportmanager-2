@@ -19,14 +19,25 @@ import { IdempotencyKeyPipe } from './dto/idempotency-key.dto';
 import { TicketInventoryService } from './ticket-inventory.service';
 import { TicketReservationsService } from './ticket-reservations.service';
 
+import { MercadoPagoClient } from './mercado-pago.client';
+import { TicketPaymentsController } from './ticket-payments.controller';
+import { TicketPaymentsService } from './ticket-payments.service';
+import { TicketPayment } from './entities/ticket-payment.entity';
+import { TicketPaymentTransaction } from './entities/ticket-payment-transaction.entity';
+import { IssuedTicket } from './entities/issued-ticket.entity';
+
+import { PaymentMethodsModule } from '../payment-methods/payment-methods.module';
+import { TicketPaymentMethodsService } from './ticket-payment-methods.service';
+
 @Module({
   imports: [
+    PaymentMethodsModule,
     TypeOrmModule.forFeature([
       Match, MatchDetail, Venue, VenueLocality, Hincha, MatchTicketSale, MatchLocalityInventory,
-      TicketReservation, TicketReservationItem,
+      TicketReservation, TicketReservationItem, TicketPayment, TicketPaymentTransaction, IssuedTicket,
     ]),
   ],
-  controllers: [TicketInventoryController, TicketReservationsController],
+  controllers: [TicketInventoryController, TicketReservationsController, TicketPaymentsController],
   providers: [
     TicketInventoryService,
     TicketInventoryRepository,
@@ -34,7 +45,7 @@ import { TicketReservationsService } from './ticket-reservations.service';
     TicketReservationsRepository,
     TicketInventoryMapper,
     TicketReservationMapper,
-    IdempotencyKeyPipe,
+    IdempotencyKeyPipe, MercadoPagoClient, TicketPaymentsService, TicketPaymentMethodsService,
   ],
   exports: [TicketReservationsService],
 })

@@ -44,6 +44,17 @@ public class BusinessPermissionsInitializer implements ApplicationRunner {
                     "/negocio/me/ticket-reservations/{reservationId}/cancel",
                     "PATCH")
     );
+    private static final String TICKET_SALES_OPTION = "seed-ticket-sales-permissions";
+    private static final List<Definition> TICKET_USER_PERMISSIONS = List.of(
+            new Definition("TicketSale", "/negocio/me/ticket-payment-methods", "GET"),
+            new Definition("TicketSale", "/negocio/me/ticket-reservations/{reservationId}/checkout", "POST"),
+            new Definition("TicketSale", "/negocio/me/ticket-reservations/{reservationId}/payment", "GET"),
+            new Definition("TicketSale", "/negocio/me/tickets", "GET")
+    );
+    private static final Definition TICKET_SETUP_PERMISSION =
+            new Definition("MatchTicketInventory", "/negocio/matches/{matchId}/ticket-sale", "GET");
+    private static final Definition SOLD_TICKETS_PERMISSION =
+            new Definition("TicketSale", "/negocio/matches/{matchId}/sold-tickets", "GET");
     private static final List<Definition> USER_TEAM_FOLLOW_PERMISSIONS = List.of(
             new Definition("HinchaTeamFollow", "/negocio/me/team-follows/available-teams", "GET"),
             new Definition("HinchaTeamFollow", "/negocio/me/team-follows", "GET"),
@@ -220,6 +231,20 @@ public class BusinessPermissionsInitializer implements ApplicationRunner {
         if (args.containsOption(DIRECT_CHAT_OPTION)) {
             validateFlag(args, DIRECT_CHAT_OPTION);
             seedNewUserPermissions(DIRECT_CHAT_PERMISSIONS);
+        }
+        if (args.containsOption(TICKET_SALES_OPTION)) {
+            validateFlag(args, TICKET_SALES_OPTION);
+            var user = roleRepository.findByNameIgnoreCaseForUpdate(AuthService.DEFAULT_ROLE).orElseThrow();
+            var administrator = roleRepository.findByNameIgnoreCaseForUpdate(AuthService.ADMIN_ROLE).orElseThrow();
+            for (Definition definition : OWN_PROFILE_PERMISSIONS) {
+                if (!definition.model().equals("OwnProfiles")) grantNewPermission(user, definition);
+            }
+            for (Definition definition : TICKET_USER_PERMISSIONS) grantNewPermission(user, definition);
+            for (Definition definition : CATALOG) {
+                if (definition.model().equals("MatchTicketInventory")) grantNewPermission(administrator, definition);
+            }
+            grantNewPermission(administrator, TICKET_SETUP_PERMISSION);
+            grantNewPermission(administrator, SOLD_TICKETS_PERMISSION);
         }
         if (!args.containsOption(OPTION)) {
             return;

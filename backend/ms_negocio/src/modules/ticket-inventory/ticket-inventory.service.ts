@@ -26,6 +26,11 @@ export class TicketInventoryService {
     private readonly reservations: TicketReservationsService,
   ) {}
 
+  async findSaleSetup(matchId: number) {
+    await this.findMatch(matchId);
+    return this.repository.findSaleSetup(matchId);
+  }
+
   async updateSale(
     matchId: number,
     dto: UpdateMatchTicketSaleDto,

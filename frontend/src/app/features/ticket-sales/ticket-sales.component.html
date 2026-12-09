@@ -1,0 +1,112 @@
+<section aria-labelledby="ticket-sales-title">
+  <header class="page-heading">
+    <h1 id="ticket-sales-title">Entradas</h1>
+  </header>
+  <p *ngIf="error" class="ticket-error" role="alert">{{ error }}</p>
+
+  <div class="ticket-layout">
+    <article class="panel ticket-panel">
+      <h2>Buscar entradas</h2>
+      <form (ngSubmit)="reserve()">
+        <div class="form-field">
+          <label for="ticket-match">Partido</label>
+          <select id="ticket-match" name="match" [ngModel]="matchId" (ngModelChange)="chooseMatch($event)"
+            [disabled]="loadingMatches || saving">
+            <option [ngValue]="null">Selecciona un partido</option>
+            <option *ngFor="let match of matches" [ngValue]="match.matchId">
+              {{ match.homeTeamName && match.awayTeamName ? match.homeTeamName + ' vs. ' + match.awayTeamName : 'Partido #' + match.matchId }}
+              · {{ match.venueName }} · {{ match.scheduledAt | date:'short' }}
+            </option>
+          </select>
+        </div>
+        <p *ngIf="loadingMatches" role="status">Consultando partidos…</p>
+        <p *ngIf="!loadingMatches && !matches.length">No hay partidos con entradas disponibles.</p>
+        <button *ngIf="!loadingMatches && !matches.length" type="button" class="btn btn-outline" (click)="loadMatches()">Actualizar partidos</button>
+
+        <div *ngIf="matchId" class="form-field">
+          <label for="ticket-locality">Localidad</label>
+          <select id="ticket-locality" name="locality" [(ngModel)]="localityId" [disabled]="loadingLocalities || saving">
+            <option [ngValue]="null">Selecciona una localidad</option>
+            <option *ngFor="let row of localities" [ngValue]="row.localityId">
+              {{ row.name }} · {{ row.priceCop | currency:'COP':'code':'1.0-0' }} · {{ row.available }} disponibles
+            </option>
+          </select>
+        </div>
+        <p *ngIf="loadingLocalities" role="status">Consultando localidades…</p>
+        <p *ngIf="matchId && !loadingLocalities && !localities.length">No hay localidades con cupo.</p>
+        <div *ngIf="locality" class="form-field">
+          <label for="ticket-quantity">Cantidad (máximo {{quantityLimit}})</label>
+          <input id="ticket-quantity" name="quantity" type="number" min="1" [max]="quantityLimit" step="1"
+            [(ngModel)]="quantity" [disabled]="saving">
+        </div>
+        <button type="submit" class="btn btn-primary" [disabled]="!canReserve">Reservar entradas</button>
+      </form>
+    </article>
+
+    <article class="panel ticket-panel">
+      <h2>Mis reservas</h2>
+      <p *ngIf="loadingOrders" role="status">Consultando reservas…</p>
+      <p *ngIf="!loadingOrders && !reservations.length">Aún no tienes reservas.</p>
+      <button type="button" class="btn btn-outline" (click)="loadOrders()" [disabled]="loadingOrders || saving">Actualizar reservas</button>
+      <ul class="ticket-list">
+        <li *ngFor="let reservation of reservations">
+          <button type="button" class="btn btn-outline" [disabled]="saving"
+            [attr.aria-pressed]="selected?.reservationId === reservation.reservationId"
+            (click)="selectReservation(reservation)">
+            Reserva #{{ reservation.reservationId }} · Partido #{{ reservation.matchId }}
+          </button>
+        </li>
+      </ul>
+
+      <section *ngIf="selected as reservation" class="payment-box" aria-labelledby="ticket-payment-title">
+        <h3 id="ticket-payment-title">Reserva #{{ reservation.reservationId }}</h3>
+        <strong>{{ reservation.totalCop | currency:'COP':'code':'1.0-0' }}</strong>
+        <p role="status">{{ checkingPayment ? 'Consultando estado…' : paymentLabel }}</p>
+        <p *ngIf="reservation.status === 'PENDING_PAYMENT'">Disponible hasta {{ reservation.expiresAt | date:'short' }}.</p>
+        <p *ngIf="payment?.reason">{{ payment?.reason }}</p>
+
+        <div class="form-field" *ngIf="canChooseMethod">
+          <label for="ticket-method">Método de pago registrado</label>
+          <select id="ticket-method" [(ngModel)]="paymentMethodId" [disabled]="payment?.paymentMethodId != null || loadingMethods">
+            <option [ngValue]="null">Selecciona un método</option>
+            <option *ngFor="let method of methods" [ngValue]="method.id"
+              [disabled]="!!payment?.channel && method.channel !== payment?.channel">
+              {{ method.label }} · {{ method.channel === 'pse' ? 'PSE' : 'Tarjeta' }}
+            </option>
+          </select>
+          <small>Completa el pago con el instrumento correspondiente en Mercado Pago.</small>
+          <p *ngIf="methodsLoaded && !methods.length">Registra una tarjeta o cuenta bancaria activa para pagar.</p>
+          <p *ngIf="payment?.paymentMethodId != null && !selectedMethod">El método de esta reserva ya no está disponible.</p>
+          <div class="ticket-actions">
+            <button type="button" class="btn btn-outline" (click)="manageMethods.emit()">Gestionar métodos</button>
+            <button type="button" class="btn btn-outline" (click)="loadMethods()" [disabled]="loadingMethods">Actualizar métodos</button>
+          </div>
+        </div>
+
+        <div class="ticket-actions">
+          <button *ngIf="canPay && !checkoutUrl" type="button" class="btn btn-primary" (click)="startCheckout()">
+            Preparar pago de prueba
+          </button>
+          <a *ngIf="canPay && checkoutUrl" class="btn btn-primary" [href]="checkoutUrl"
+            target="_blank" rel="noopener noreferrer">Pagar en Mercado Pago</a>
+          <button type="button" class="btn btn-outline" [disabled]="checkingPayment || saving"
+            (click)="refreshPayment()">Consultar estado</button>
+          <button *ngIf="reservation.status === 'PENDING_PAYMENT'" type="button" class="btn btn-outline"
+            [disabled]="checkingPayment || saving" (click)="cancel()">Cancelar reserva</button>
+        </div>
+        <small *ngIf="checkoutUrl">El pago se abre en otra pestaña. Al regresar puedes consultar el resultado aquí.</small>
+      </section>
+    </article>
+  </div>
+
+  <article class="panel ticket-panel issued-tickets">
+    <h2>Mis boletos</h2>
+    <p *ngIf="!tickets.length">Aún no hay boletos emitidos.</p>
+    <ul class="ticket-list">
+      <li *ngFor="let ticket of tickets">
+        <b>Partido #{{ ticket.matchId }} · Localidad #{{ ticket.localityId }}</b>
+        <small>Código {{ ticket.id }}</small>
+      </li>
+    </ul>
+  </article>
+</section>

@@ -125,6 +125,14 @@ export class PaymentMethodsService {
     return this.mapper.toResponseDto(method, now);
   }
 
+  async findUsableForOwner(fanId: number): Promise<PaymentMethodResponseDto[]> {
+    validateId(fanId);
+    const now = this.now();
+    const methods = await this.repository.findByFan(fanId, PaymentMethodStatus.Active);
+    return methods.filter(method => !isMethodExpired(method, now))
+      .map(method => this.mapper.toResponseDto(method, now));
+  }
+
   protected now(): Date {
     return new Date();
   }

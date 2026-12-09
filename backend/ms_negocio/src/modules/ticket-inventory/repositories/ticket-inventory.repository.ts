@@ -1,3 +1,4 @@
+import { Team } from '../../teams/entities/team.entity';
 import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, EntityManager } from 'typeorm';
@@ -18,6 +19,8 @@ export interface AvailableInventoryRow {
   scheduledAt: Date | string;
   venueId: number | string;
   venueName: string;
+  homeTeamName?: string;
+  awayTeamName?: string;
   localityId: number | string;
   localityName: string;
   capacityLimit: number | string;
@@ -119,6 +122,20 @@ export class TicketInventoryRepository {
     return this.dataSource.getRepository(Match).findOneBy({ id });
   }
 
+  async findSaleSetup(matchId: number) {
+    const [sale, detail] = await Promise.all([
+      this.dataSource.getRepository(MatchTicketSale).findOneBy({ matchId }),
+      this.dataSource.getRepository(MatchDetail).findOneBy({ matchId }),
+    ]);
+    const venueId = detail?.venueId ?? null;
+    const localities = venueId === null ? [] : await this.dataSource.getRepository(VenueLocality)
+      .find({ where: { venueId }, order: { name: 'ASC' } });
+    return {
+      matchId, enabled: sale?.enabled ?? false, venueId,
+      localities: localities.map(({ id, name, active, capacity }) => ({ id, name, active, capacity })),
+    };
+  }
+
   async findAdminInventories(
     matchId: number,
     now: Date = new Date(),
@@ -162,12 +179,16 @@ export class TicketInventoryRepository {
     const query = this.dataSource.getRepository(MatchLocalityInventory)
       .createQueryBuilder('inventory')
       .innerJoin(Match, 'match', 'match.id = inventory.matchId')
+      .innerJoin(Team, 'home', 'home.id = match.homeTeamId')
+      .innerJoin(Team, 'away', 'away.id = match.awayTeamId')
       .innerJoin(MatchTicketSale, 'sale', 'sale.matchId = match.id')
       .innerJoin(MatchDetail, 'detail', 'detail.matchId = match.id')
       .innerJoin(Venue, 'venue', 'venue.id = detail.venueId')
       .innerJoin(VenueLocality, 'locality', 'locality.id = inventory.localityId')
       .select('match.id', 'matchId')
       .addSelect('match.scheduledAt', 'scheduledAt')
+      .addSelect('home.name', 'homeTeamName')
+      .addSelect('away.name', 'awayTeamName')
       .addSelect('venue.id', 'venueId')
       .addSelect('venue.name', 'venueName')
       .addSelect('locality.id', 'localityId')

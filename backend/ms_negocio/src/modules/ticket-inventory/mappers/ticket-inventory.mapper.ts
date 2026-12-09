@@ -76,6 +76,8 @@ export class TicketInventoryMapper {
             : new Date(row.scheduledAt),
           venueId: Number(row.venueId),
           venueName: row.venueName,
+          ...(row.homeTeamName && row.awayTeamName
+            ? { homeTeamName: row.homeTeamName, awayTeamName: row.awayTeamName } : {}),
           availableLocalitiesCount: 1,
           availableTicketsCount: Number(row.available),
         });

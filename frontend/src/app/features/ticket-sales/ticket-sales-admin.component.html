@@ -1,0 +1,74 @@
+<section aria-labelledby="ticket-admin-title">
+  <header class="page-heading"><h1 id="ticket-admin-title">Administrar venta de entradas</h1></header>
+  <p *ngIf="error" class="ticket-error" role="alert">{{ error }}</p>
+  <p *ngIf="message" role="status">{{ message }}</p>
+  <article class="panel ticket-panel">
+    <div class="ticket-layout">
+      <div class="form-field">
+        <label for="admin-ticket-tournament">Torneo</label>
+        <select id="admin-ticket-tournament" [ngModel]="tournamentId" (ngModelChange)="chooseTournament($event)"
+          [disabled]="loadingTournaments || saving">
+          <option [ngValue]="null">Selecciona un torneo</option>
+          <option *ngFor="let tournament of tournaments" [ngValue]="tournament.id">{{ tournament.name }}</option>
+        </select>
+      </div>
+      <div class="form-field">
+        <label for="admin-ticket-match">Partido</label>
+        <select id="admin-ticket-match" [ngModel]="matchId" (ngModelChange)="chooseMatch($event)"
+          [disabled]="loadingMatches || saving || !matches.length">
+          <option [ngValue]="null">Selecciona un partido</option>
+          <option *ngFor="let match of matches" [ngValue]="match.id">{{matchLabel(match)}} · {{match.scheduledAt | date:'short'}}</option>
+        </select>
+      </div>
+    </div>
+    <p *ngIf="loadingTournaments || loadingMatches || loading" role="status">Consultando datos…</p>
+    <div *ngIf="matchId" class="ticket-actions issued-tickets">
+      <button type="button" class="btn btn-outline" [disabled]="loading || saving" (click)="load()">Actualizar</button>
+      <button *ngIf="setup" type="button" class="btn btn-primary" [disabled]="saving || loading" (click)="toggleSale()">
+        {{setup.enabled ? 'Deshabilitar venta' : 'Habilitar venta'}}
+      </button>
+      <span *ngIf="setup" class="status-pill" [class.active]="setup.enabled">{{setup.enabled ? 'Venta habilitada' : 'Venta deshabilitada'}}</span>
+    </div>
+    <p *ngIf="setup && setup.venueId === null">Asigna un escenario a este partido desde Gestión de competencias.</p>
+  </article>
+  <article *ngIf="setup && setup.venueId !== null" class="panel ticket-panel issued-tickets">
+    <h2>Inventario por localidad</h2>
+    <p *ngIf="!rows.length">El escenario está registrado sin localidades.</p>
+    <div class="ticket-table" *ngIf="rows.length">
+      <table>
+        <thead><tr><th>Localidad</th><th>Capacidad física</th><th>Cupo de venta</th><th>Precio COP</th><th>Reservadas</th><th>Vendidas</th><th>Disponibles</th><th>Acción</th></tr></thead>
+        <tbody>
+          <tr *ngFor="let row of rows">
+            <th scope="row">{{row.name}} <small *ngIf="!row.active">Inactiva</small></th>
+            <td><div class="form-field">
+              <input type="number" min="1" step="1" [(ngModel)]="row.physicalDraft"
+                [attr.aria-label]="'Capacidad física de ' + row.name" [disabled]="saving">
+              <button type="button" class="btn btn-outline" [disabled]="!canSavePhysical(row)" (click)="savePhysical(row)">Guardar capacidad</button>
+            </div></td>
+            <td><div class="form-field"><input type="number" min="1" step="1" [attr.max]="row.physicalCapacity"
+              [(ngModel)]="row.capacityLimit" [attr.aria-label]="'Cupo de ' + row.name" [disabled]="saving || !row.active || row.physicalCapacity === null"></div></td>
+            <td><div class="form-field"><input type="text" inputmode="numeric" maxlength="15"
+              [(ngModel)]="row.priceCop" [attr.aria-label]="'Precio de ' + row.name" [disabled]="saving || !row.active"></div></td>
+            <td>{{row.inventory?.reservedCount ?? '—'}}</td>
+            <td>{{row.inventory?.soldCount ?? '—'}}</td>
+            <td>{{row.inventory?.available ?? '—'}}</td>
+            <td><button type="button" class="btn btn-outline" [disabled]="!canSave(row)" (click)="save(row)">Guardar</button></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </article>
+  <article *ngIf="setup" class="panel ticket-panel issued-tickets">
+    <h2>Boletos vendidos</h2>
+    <p *ngIf="!sold.length">Todavía no se han emitido boletos para este partido.</p>
+    <div class="ticket-table" *ngIf="sold.length">
+      <table>
+        <thead><tr><th>Código</th><th>Partido</th><th>Localidad</th><th>Aficionado</th><th>Reserva</th></tr></thead>
+        <tbody>
+          <tr *ngFor="let ticket of sold"><td>{{ticket.id}}</td><td>{{ticket.matchId}}</td>
+            <td>{{ticket.localityId}}</td><td>{{ticket.userId}}</td><td>{{ticket.reservationId}}</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </article>
+</section>
