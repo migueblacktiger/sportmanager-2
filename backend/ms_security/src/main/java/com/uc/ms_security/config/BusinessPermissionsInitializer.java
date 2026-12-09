@@ -1,6 +1,9 @@
 package com.uc.ms_security.config;
 
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
@@ -25,6 +28,30 @@ import lombok.RequiredArgsConstructor;
 public class BusinessPermissionsInitializer implements ApplicationRunner {
 
     private static final String OPTION = "seed-business-permissions";
+    private static final String PLATFORM_OPTION = "seed-sportmanager-permissions";
+    private static final String REPAIR_OPTION = "repair-sportmanager-role-permissions";
+    private static final Map<String, Set<String>> ADMIN_SECURITY_ROUTES = Map.ofEntries(
+            Map.entry("/api/users", Set.of("GET", "POST")),
+            Map.entry("/api/users/{}", Set.of("GET", "PUT", "DELETE")),
+            Map.entry("/api/users/{}/detail", Set.of("GET")),
+            Map.entry("/api/users/{}/detail-with-sessions", Set.of("GET")),
+            Map.entry("/api/users/{}/detail-with-roles", Set.of("GET")),
+            Map.entry("/api/users/{}/sessions", Set.of("GET")),
+            Map.entry("/api/users/{}/sessions/{}", Set.of("GET", "DELETE")),
+            Map.entry("/api/profiles", Set.of("GET", "POST")),
+            Map.entry("/api/profiles/{}", Set.of("GET", "PUT", "DELETE")),
+            Map.entry("/api/roles", Set.of("GET", "POST")),
+            Map.entry("/api/roles/{}", Set.of("GET", "PUT", "DELETE")),
+            Map.entry("/api/permissions", Set.of("GET", "POST")),
+            Map.entry("/api/permissions/{}", Set.of("GET", "PUT", "DELETE")),
+            Map.entry("/api/user-roles", Set.of("GET", "POST")),
+            Map.entry("/api/user-roles/users/{}", Set.of("GET")),
+            Map.entry("/api/user-roles/roles/{}", Set.of("GET")),
+            Map.entry("/api/user-roles/{}/{}", Set.of("DELETE")),
+            Map.entry("/api/role-permissions", Set.of("GET", "POST")),
+            Map.entry("/api/role-permissions/roles/{}", Set.of("GET", "PUT")),
+            Map.entry("/api/role-permissions/{}/{}", Set.of("DELETE"))
+    );
     private static final String OWN_PROFILES_OPTION = "seed-own-profile-permissions";
     private static final String TEAM_FOLLOWS_OPTION = "seed-team-follow-permissions";
     private static final String DIRECT_CHAT_OPTION = "seed-direct-chat-permissions";
@@ -220,6 +247,10 @@ public class BusinessPermissionsInitializer implements ApplicationRunner {
     @Override
     @Transactional
     public void run(ApplicationArguments args) {
+        if (args.containsOption(REPAIR_OPTION)) {
+            validateFlag(args, REPAIR_OPTION);
+            repairRolePermissions();
+        }
         if (args.containsOption(OWN_PROFILES_OPTION)) {
             validateFlag(args, OWN_PROFILES_OPTION);
             seedNewUserPermissions(OWN_PROFILE_PERMISSIONS);
@@ -234,34 +265,84 @@ public class BusinessPermissionsInitializer implements ApplicationRunner {
         }
         if (args.containsOption(TICKET_SALES_OPTION)) {
             validateFlag(args, TICKET_SALES_OPTION);
-            var user = roleRepository.findByNameIgnoreCaseForUpdate(AuthService.DEFAULT_ROLE).orElseThrow();
-            var administrator = roleRepository.findByNameIgnoreCaseForUpdate(AuthService.ADMIN_ROLE).orElseThrow();
-            for (Definition definition : OWN_PROFILE_PERMISSIONS) {
-                if (!definition.model().equals("OwnProfiles")) grantNewPermission(user, definition);
-            }
-            for (Definition definition : TICKET_USER_PERMISSIONS) grantNewPermission(user, definition);
-            for (Definition definition : CATALOG) {
-                if (definition.model().equals("MatchTicketInventory")) grantNewPermission(administrator, definition);
-            }
-            grantNewPermission(administrator, TICKET_SETUP_PERMISSION);
-            grantNewPermission(administrator, SOLD_TICKETS_PERMISSION);
+            seedTicketSalesPermissions();
         }
-        if (!args.containsOption(OPTION)) {
-            return;
+        if (args.containsOption(PLATFORM_OPTION)) {
+            validateFlag(args, PLATFORM_OPTION);
+            seedNewUserPermissions(OWN_PROFILE_PERMISSIONS);
+            seedTeamFollowPermissions();
+            seedNewUserPermissions(DIRECT_CHAT_PERMISSIONS);
+            seedTicketSalesPermissions();
+            seedBusinessPermissions();
+        } else if (args.containsOption(OPTION)) {
+            validateFlag(args, OPTION);
+            seedBusinessPermissions();
         }
-        validateFlag(args, OPTION);
-        // DataInitializer (order 1) prepares the base roles. Lock this stable role
-        // to serialize concurrent runs, never assume its numeric ID or create users.
-        Role administrator = roleRepository.findByNameIgnoreCaseForUpdate(AuthService.ADMIN_ROLE)
-                .orElseThrow(() -> new IllegalStateException(
-                        "No existe el rol base Administrador; revisa la inicializacion de seguridad"));
+    }
 
+    private void repairRolePermissions() {
+        Role user = roleRepository.findByNameIgnoreCaseForUpdate(AuthService.DEFAULT_ROLE).orElseThrow();
+        Role administrator = roleRepository.findByNameIgnoreCaseForUpdate(AuthService.ADMIN_ROLE).orElseThrow();
+        for (RolePermission assignment : rolePermissionRepository.findAllByRoleId(user.getId())) {
+            Permission permission = assignment.getPermission();
+            String path = permission.getUrl();
+            String method = permission.getMethod().toUpperCase(Locale.ROOT);
+            // Also recognize concrete numeric IDs, as the remote permission check does.
+            String route = normalizedPath(path).replaceAll("(?<=/)[0-9]+(?=/|$)", "{}");
+            if (ADMIN_SECURITY_ROUTES.getOrDefault(route, Set.of()).contains(method)) {
+                rolePermissionRepository.delete(assignment);
+            }
+        }
+        ensureReviewedGrant(user, new Definition("Tournament", "/negocio/tournaments", "GET"));
+        ensureReviewedGrant(user, new Definition("MatchManagement", "/negocio/tournaments/{tournamentId}/matches", "GET"));
+        ensureReviewedGrant(administrator, new Definition("UserRole", "/api/user-roles/users/{userId}", "GET"));
+        ensureReviewedGrant(administrator, new Definition("UserRole", "/api/user-roles/roles/{roleId}", "GET"));
+    }
+
+    private void ensureReviewedGrant(Role role, Definition definition) {
+        List<Permission> equivalents = permissionRepository.findAllByMethodIgnoreCase(definition.method()).stream()
+                .filter(permission -> normalizedPath(permission.getUrl()).equals(normalizedPath(definition.url())))
+                .toList();
+        if (equivalents.stream().anyMatch(permission ->
+                rolePermissionRepository.existsByRoleIdAndPermissionId(role.getId(), permission.getId()))) return;
+        Permission permission = permissionRepository.findByUrlAndMethod(definition.url(), definition.method())
+                .orElseGet(() -> equivalents.isEmpty() ? createPermission(definition) : equivalents.getFirst());
+        if (!rolePermissionRepository.existsByRoleIdAndPermissionId(role.getId(), permission.getId())) grant(role, permission);
+    }
+
+    private void seedTicketSalesPermissions() {
+        var user = roleRepository.findByNameIgnoreCaseForUpdate(AuthService.DEFAULT_ROLE).orElseThrow();
+        var administrator = roleRepository.findByNameIgnoreCaseForUpdate(AuthService.ADMIN_ROLE).orElseThrow();
+        for (Definition definition : OWN_PROFILE_PERMISSIONS) {
+            if (!definition.model().equals("OwnProfiles")) grantNewPermission(user, definition);
+        }
+        for (Definition definition : TICKET_USER_PERMISSIONS) grantNewPermission(user, definition);
         for (Definition definition : CATALOG) {
-            Permission permission = permissionRepository.findByUrlAndMethod(definition.url(), definition.method())
-                    .orElseGet(() -> createPermission(definition));
-            if (!rolePermissionRepository.existsByRoleIdAndPermissionId(
-                    administrator.getId(), permission.getId())) {
-                grant(administrator, permission);
+            if (definition.model().equals("MatchTicketInventory")) grantNewPermission(administrator, definition);
+        }
+        grantNewPermission(administrator, TICKET_SETUP_PERMISSION);
+        grantNewPermission(administrator, SOLD_TICKETS_PERMISSION);
+    }
+
+    private void seedBusinessPermissions() {
+        // Use the same lock order as the other scoped seeders.
+        Role user = roleRepository.findByNameIgnoreCaseForUpdate(AuthService.DEFAULT_ROLE)
+                .orElseThrow(() -> new IllegalStateException("No existe el rol base Usuario"));
+        Role administrator = roleRepository.findByNameIgnoreCaseForUpdate(AuthService.ADMIN_ROLE)
+                .orElseThrow(() -> new IllegalStateException("No existe el rol base Administrador"));
+        for (Definition definition : CATALOG) {
+            boolean personal = definition.url().startsWith("/negocio/fans/")
+                    || definition.url().equals("/negocio/betting/matches");
+            boolean sharedRead = definition.method().equals("GET")
+                    && (definition.url().equals("/negocio/tournaments")
+                    || definition.url().equals("/negocio/tournaments/{tournamentId}/matches")
+                    || (definition.model().equals("MatchTracking") && !definition.url().endsWith("/eligible-players")));
+            if (personal) {
+                grantNewPermission(user, definition);
+            } else if (sharedRead) {
+                grantNewPermission(administrator, definition, user);
+            } else {
+                grantNewPermission(administrator, definition);
             }
         }
     }
@@ -289,11 +370,19 @@ public class BusinessPermissionsInitializer implements ApplicationRunner {
         grantNewPermission(administrator, ADMIN_TEAM_FOLLOW_PERMISSION);
     }
 
-    private void grantNewPermission(Role role, Definition definition) {
+    private void grantNewPermission(Role role, Definition definition, Role... additionalRoles) {
         // Grant only when introducing the permission. Existing permissions may have been revoked.
-        if (permissionRepository.findByUrlAndMethod(definition.url(), definition.method()).isEmpty()) {
-            grant(role, createPermission(definition));
-        }
+        if (permissionRepository.findByUrlAndMethod(definition.url(), definition.method()).isPresent()) return;
+        String pattern = normalizedPath(definition.url());
+        if (permissionRepository.findAllByMethodIgnoreCase(definition.method()).stream()
+                .anyMatch(permission -> normalizedPath(permission.getUrl()).equals(pattern))) return;
+        Permission permission = createPermission(definition);
+        grant(role, permission);
+        for (Role additionalRole : additionalRoles) grant(additionalRole, permission);
+    }
+
+    private static String normalizedPath(String path) {
+        return path.replaceAll("\\{[^{}]+\\}", "{}");
     }
 
     private static void validateFlag(ApplicationArguments args, String option) {

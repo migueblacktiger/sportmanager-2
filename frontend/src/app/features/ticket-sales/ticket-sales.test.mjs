@@ -1,6 +1,6 @@
 import '@angular/compiler';
 import assert from 'node:assert/strict';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import test from 'node:test';
 import { HttpClient } from '@angular/common/http';
@@ -13,14 +13,15 @@ try {
   const output = directory + '/feature.mjs';
   await build({
     stdin: {
-      contents: "export { TicketSalesComponent } from './src/app/features/ticket-sales/ticket-sales.component';"
+      contents: "export { AppComponent } from './src/app/app.component';"
+        + "export { TicketSalesComponent } from './src/app/features/ticket-sales/ticket-sales.component';"
         + "export { TicketSalesAdminComponent } from './src/app/features/ticket-sales/ticket-sales-admin.component';"
         + "export { TicketSalesApiService } from './src/app/features/ticket-sales/ticket-sales-api.service';",
       resolveDir: process.cwd(), loader: 'ts',
     },
     bundle: true, packages: 'external', platform: 'node', format: 'esm', outfile: output, tsconfig: 'tsconfig.json',
   });
-  const { TicketSalesComponent, TicketSalesAdminComponent, TicketSalesApiService } = await import(pathToFileURL(output));
+  const { AppComponent, TicketSalesComponent, TicketSalesAdminComponent, TicketSalesApiService } = await import(pathToFileURL(output));
   const reservation = { reservationId: 8, matchId: 4, status: 'PENDING_PAYMENT',
     expiresAt: new Date(Date.now() + 60000).toISOString(), totalCop: '25000' };
   const status = { reservationId: 8, reservationStatus: 'PENDING_PAYMENT', provider: null,
@@ -42,6 +43,25 @@ try {
     page.sessionKey = 'fan-session';
     return { api, page, close() { page.ngOnDestroy(); injector.destroy(); } };
   }
+
+  test('places ticket administration directly after bets and protects admin navigation', async () => {
+    const template = await readFile(new URL('../../app.component.html', import.meta.url), 'utf8');
+    const lines = template.split('\n');
+    const bets = lines.findIndex(line => line.includes('Administrar apuestas'));
+    assert.ok(bets > lines.findIndex(line => line.includes('SEGUIMIENTO Y SERVICIOS')));
+    assert.ok(lines[bets + 1].includes("*ngIf=\"isAdmin\"") && lines[bets + 1].includes("nav('ticket-sales-admin')"));
+    assert.ok(template.includes("<app-ticket-sales-admin *ngIf=\"page==='ticket-sales-admin' && isAdmin\""));
+
+    const app = Object.create(AppComponent.prototype);
+    app.page = 'home';
+    app.showToast = () => {};
+    app.session = { roles: [{ name: 'Usuario' }] };
+    app.nav('ticket-sales-admin');
+    assert.equal(app.page, 'home');
+    app.session = { roles: [{ name: 'Administrador' }] };
+    app.nav('ticket-sales-admin');
+    assert.equal(app.page, 'ticket-sales-admin');
+  });
 
   test('uses session routes, the reservation idempotency header and the registered method at checkout', () => {
     const calls = [];

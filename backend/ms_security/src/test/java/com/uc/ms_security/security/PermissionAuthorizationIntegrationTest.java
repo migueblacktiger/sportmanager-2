@@ -20,6 +20,7 @@ import javax.imageio.ImageIO;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.DefaultApplicationArguments;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
@@ -27,6 +28,8 @@ import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.uc.ms_security.config.BusinessPermissionsInitializer;
+import com.uc.ms_security.service.AuthService;
 import com.uc.ms_security.entity.Permission;
 import com.uc.ms_security.entity.Profile;
 import com.uc.ms_security.entity.Role;
@@ -79,6 +82,60 @@ class PermissionAuthorizationIntegrationTest {
 
     @Autowired
     private SessionRepository sessionRepository;
+
+    @Autowired
+    private BusinessPermissionsInitializer permissionInitializer;
+
+    @Test
+    void targetedRepairDeniesAdministrationToUsuarioAndPreservesOwnOperations() throws Exception {
+        Role user = roleRepository.findByNameIgnoreCase(AuthService.DEFAULT_ROLE).orElseThrow();
+        Role administrator = roleRepository.findByNameIgnoreCase(AuthService.ADMIN_ROLE).orElseThrow();
+        Role custom = createRole("Sustentacion");
+        Fixture fan = fixture(List.of(user), LocalDateTime.now().plusHours(1));
+        Fixture admin = fixture(List.of(administrator), LocalDateTime.now().plusHours(1));
+
+        Permission listPermissions = findPermission(PERMISSION_LIST_URL, "GET");
+        Permission assignRole = findPermission("/api/user-roles", "POST");
+        Permission replaceGrants = findPermission("/api/role-permissions/roles/{roleId}", "PUT");
+        Permission deleteUser = findPermission("/api/users/{id}", "DELETE");
+        Permission globalSession = findPermission("/api/users/{userId}/sessions", "GET");
+        for (Permission permission : List.of(listPermissions, assignRole, replaceGrants, deleteUser, globalSession)) {
+            assign(user, permission);
+        }
+        assign(custom, listPermissions);
+        Permission own = createPermission("/api/users/me/detail", "GET");
+        assign(user, own);
+        authorizedGet(PERMISSION_LIST_URL, fan.token()).andExpect(status().isOk());
+        authorizedGet("/api/users/" + admin.userId() + "/sessions", fan.token()).andExpect(status().isOk());
+
+        var args = new DefaultApplicationArguments("--repair-sportmanager-role-permissions");
+        permissionInitializer.run(args);
+        permissionInitializer.run(args);
+        rolePermissionRepository.flush();
+
+        authorizedGet(PERMISSION_LIST_URL, fan.token()).andExpect(status().isForbidden());
+        authorizedGet("/api/users/" + admin.userId() + "/sessions", fan.token()).andExpect(status().isForbidden());
+        for (var operation : List.of(
+                post("/api/user-roles"), put("/api/role-permissions/roles/" + user.getId()),
+                delete("/api/users/" + admin.userId()))) {
+            mockMvc.perform(operation.header("Authorization", "Bearer " + fan.token())
+                    .contentType(MediaType.APPLICATION_JSON).content("{}")).andExpect(status().isForbidden());
+        }
+        authorizedGet("/api/users/me/detail", fan.token()).andExpect(status().isOk());
+        authorizedGet("/api/users/" + fan.userId() + "/sessions", fan.token()).andExpect(status().isOk());
+        authorizedGet("/api/user-roles/users/" + fan.userId(), admin.token()).andExpect(status().isOk());
+        authorizedGet("/api/user-roles/roles/" + user.getId(), admin.token()).andExpect(status().isOk());
+
+        for (String url : List.of("/negocio/tournaments", "/negocio/tournaments/42/matches")) {
+            mockMvc.perform(post("/api/internal/security/permissions-validation")
+                    .header("Authorization", "Bearer " + fan.token()).contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"url\":\"" + url + "\",\"method\":\"GET\"}"))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.allowed").value(true));
+        }
+        org.junit.jupiter.api.Assertions.assertTrue(rolePermissionRepository.existsByRoleIdAndPermissionId(custom.getId(), listPermissions.getId()));
+        org.junit.jupiter.api.Assertions.assertTrue(rolePermissionRepository.existsByRoleIdAndPermissionId(user.getId(), own.getId()));
+        org.junit.jupiter.api.Assertions.assertTrue(permissionRepository.existsById(listPermissions.getId()));
+    }
 
     @Test
     void rejectsMissingToken() throws Exception {

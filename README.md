@@ -59,67 +59,74 @@ administrativa. Usa esta bandera por separado de `--seed-business-permissions`.
 La activación solo prepara permisos en Spring. Para utilizar las rutas también debe
 estar disponible la tabla `hincha_team_follows` en `ms_negocio`.
 
-### Preparar permisos administrativos de negocio
+### Aprovisionar los permisos de SportManager
 
-El catálogo de `BusinessPermissionsInitializer` contiene 133 permisos:
-los 23 de `Sport`, `Team`, `TeamSport`, `Player` y `PlayerTeam`, mas las rutas de
-torneos, fases, grupos, equipos de grupo, partidos, resultados, anotaciones,
-escenarios, localidades, asignaciones de escenarios a torneos, resumen de torneo,
-inscripciones de equipos, seguimiento de partidos, metodos de pago, apuestas y
-liquidaciones. Usa las rutas
-`/negocio` reales de NestJS y `PATCH` para las actualizaciones.
-Para registrarlos y agregarlos al Administrador, inicia **ms_security** una vez
-con la opcion explicita:
+Para una base nueva o para incorporar rutas que todavía no existen en el
+catálogo, ejecuta una vez desde backend/ms_security en PowerShell:
 
 ```powershell
-cd backend/ms_security
-.\mvnw.cmd spring-boot:run "-Dspring-boot.run.arguments=--seed-business-permissions"
+.\mvnw.cmd spring-boot:run "-Dspring-boot.run.arguments=--seed-sportmanager-permissions"
 ```
 
-En Linux/macOS usa `./mvnw` con el mismo argumento. Tambien puedes pasar
-`--seed-business-permissions` al ejecutar el JAR ya compilado. Configura primero
-la conexion y el esquema de seguridad como en una ejecucion normal. No uses
-`--seed-business-permissions=false`: la opcion es una bandera sin valor.
+En Linux o macOS usa ./mvnw con el mismo argumento. Este comando combina los
+catálogos de negocio, perfiles propios, equipos de interés, chat y entradas.
+La bandera --seed-business-permissions sigue disponible para el catálogo
+general de negocio y aplica la misma separación por función.
 
-El inicializador se ejecuta despues de los datos base y del aprovisionamiento.
-Busca el rol por `AuthService.ADMIN_ROLE` (`Administrador`, sin distinguir
-mayusculas); no depende del ID 1. Reutiliza los permisos existentes por URL y
-metodo, agrega solo los registros y asociaciones faltantes y conserva todos los
-valores y asociaciones previos. No concede permisos a otros roles ni prepara
-cuentas, sesiones o datos deportivos. La operacion es transaccional y bloquea
-el rol durante la asignacion para serializar ejecuciones concurrentes.
+| Función | Concesión al introducir un permiso |
+| --- | --- |
+| Gestión deportiva, escenarios, localidades, configuración y liquidación de apuestas, inventario y ventas de entradas | Administrador |
+| Consultas de torneos y sus partidos, tablero, posiciones y flujo WebSocket de seguimiento | Administrador y Usuario |
+| Métodos de pago, apuestas y notificaciones propias, perfiles propios, equipos de interés y compra de entradas | Usuario |
+| Chat privado | Usuario, con el perfil Hincha o Jugador que exige la interfaz. Solo Hincha puede iniciar conversaciones. |
 
-Puedes repetir el comando sin duplicar registros. Tras completar la preparacion,
-arranca normalmente sin la bandera: los arranques habituales no restauran
-concesiones revocadas. Ejecutar de nuevo la bandera vuelve a conceder cualquier
-permiso faltante de este conjunto de 133 al Administrador. No asigna los permisos
-administrativos `/api/...`; estos siguen gestionandose explicitamente.
+El seeder crea las concesiones junto con cada permiso nuevo. Si una ruta ya
+está en el catálogo, conserva todas sus concesiones, incluso si falta una.
+Los nombres de los parámetros de ruta se normalizan para evitar duplicados.
+Para habilitar una ruta ya existente, revisa su concesión en **Seguridad →
+Asignar permisos** y concédela explícitamente si corresponde. En una base
+anterior donde los GET de torneos y partidos se crearon solo para el
+Administrador, revisa esas dos concesiones para el rol Usuario si el
+aficionado necesita acceder al seguimiento.
 
-Este paso no sustituye las migraciones de `ms_negocio` ni crea usuarios. Solo
-asigna el catalogo completo al rol Administrador. No concede permisos
-automaticamente al rol `Usuario`: para habilitar las operaciones de aficionado
-en metodos de pago, apuestas y liquidaciones, asigna a los roles apropiados solo
-las rutas necesarias mediante los endpoints administrativos de permisos y
-asociaciones.
+El rol Administrador por sí solo no habilita chat. Para usarlo con esa misma
+cuenta, asigna también el rol Usuario si corresponde y completa un perfil
+personal. Después vuelve a iniciar sesión. Los endpoints internos de chat,
+el webhook firmado y los endpoints propios de sesión conservan su mecanismo
+de autenticación y no se aprovisionan como permisos administrativos.
 
-Los permisos de `Player` son POST y GET `/negocio/players`, y GET, PATCH y DELETE
-`/negocio/players/{id}`. Para agregar solo los permisos de una historia a una
-instalacion existente, utiliza los endpoints administrativos de permisos y
-asociaciones. No ejecutes este inicializador completo si necesitas conservar
-revocaciones de otros permisos de negocio: la bandera restaura cualquier
-asociacion faltante de los 133 permisos del catalogo.
+Los permisos de Player incluyen POST y GET /negocio/players, así como GET,
+PATCH y DELETE /negocio/players/{id}. Los cuatro permisos de PlayerTeam son:
 
-Los cuatro permisos de `PlayerTeam` son:
+| Método | Ruta |
+| --- | --- |
+| POST | /negocio/player-teams |
+| GET | /negocio/player-teams/teams/{teamId} |
+| GET | /negocio/player-teams/players/{playerId} |
+| PATCH | /negocio/player-teams/{id}/finish |
 
-| Metodo | Ruta |
-|---|---|
-| POST | `/negocio/player-teams` |
-| GET | `/negocio/player-teams/teams/{teamId}` |
-| GET | `/negocio/player-teams/players/{playerId}` |
-| PATCH | `/negocio/player-teams/{id}/finish` |
+La finalización usa PATCH y conserva el historial. Los filtros de estado
+usan el mismo permiso GET de su ruta.
 
-La finalizacion usa PATCH y conserva el historial; no se agrega un permiso DELETE.
-Las consultas con filtro de estado utilizan el mismo permiso GET de su ruta.
+### Corregir concesiones de roles en una base existente
+
+Esta corrección explícita se ejecuta una vez desde backend/ms_security con la
+conexión de seguridad habitual. Comprueba primero que apunte a la base deseada.
+
+```powershell
+.\mvnw.cmd spring-boot:run "-Dspring-boot.run.arguments=--repair-sportmanager-role-permissions --spring.main.web-application-type=none"
+```
+
+En Linux o macOS usa ./mvnw con los mismos argumentos. La operación es
+transaccional y se puede repetir. Solo retira a Usuario las concesiones
+administrativas conocidas de usuarios, roles, perfiles globales, permisos y
+sesiones ajenas. Las operaciones propias siguen disponibles por sus rutas de
+sesión y /api/users/me. Agrega a Usuario GET /negocio/tournaments y
+GET /negocio/tournaments/{tournamentId}/matches para seleccionar el encuentro
+en seguimiento. Agrega a Administrador los dos GET de /api/user-roles para
+consultar asignaciones por usuario y por rol. No toca otros roles, perfiles,
+permisos del chat ni registros del catálogo existentes. El arranque normal
+y el aprovisionamiento general conservan su comportamiento.
 
 ### Aprovisionar el primer Administrador
 

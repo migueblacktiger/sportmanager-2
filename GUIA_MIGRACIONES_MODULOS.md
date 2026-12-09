@@ -128,32 +128,21 @@ configuración de conexión en
 
 ## Catálogo de permisos en `ms_security`
 
-Las migraciones TypeORM anteriores crean el esquema de negocio, no autorizan
-rutas. El catálogo de permisos es un paso separado: `BusinessPermissionsInitializer`
-registra los permisos de negocio y los asocia al rol `Administrador` cuando se
-inicia `ms_security` con la bandera explícita.
-
-Desde la raíz del repositorio, en PowerShell:
+Las migraciones TypeORM crean el esquema de negocio. Los permisos se
+aprovisionan por separado en ms_security. Desde la raíz del repositorio,
+en PowerShell:
 
 ```powershell
 Set-Location .\backend\ms_security
-.\mvnw.cmd spring-boot:run "-Dspring-boot.run.arguments=--seed-business-permissions"
+.\mvnw.cmd spring-boot:run "-Dspring-boot.run.arguments=--seed-sportmanager-permissions"
 ```
 
-Use una conexión válida a la base de `ms_security`. La bandera es de una sola
-ejecución; después, inicie el servicio normalmente sin ella. Es una operación
-aditiva e idempotente para los registros existentes, pero vuelve a conceder al
-Administrador cualquier permiso faltante del catálogo. Si se revocaron permisos
-deliberadamente, revise el impacto antes de ejecutarla.
-
-Este paso no asigna permisos al rol `Usuario`, no crea cuentas y no prepara
-datos deportivos. Asigne manualmente a los roles de aficionados solo los
-permisos necesarios para consultar partidos/seguimiento y administrar sus
-métodos de pago, apuestas, liquidaciones y notificaciones. Reserve las
-operaciones administrativas —como gestionar competencias, configurar apuestas
-y escribir posiciones— a los roles autorizados. La descripción y precauciones
-del inicializador están en la sección **Preparar permisos de negocio** del
-[`README.md`](./README.md).
+Usa la conexión habitual de ms_security. Tras el aprovisionamiento, inicia
+Spring sin la bandera. El inicializador asigna cada permiso nuevo según la
+función de los roles. Para permisos ya existentes conserva las concesiones
+y las revocaciones. Revisa cualquier asociación faltante en **Seguridad →
+Asignar permisos**. Consulta la matriz de roles en
+[**Aprovisionar los permisos de SportManager**](./README.md#aprovisionar-los-permisos-de-sportmanager).
 
 Las sentencias SQL de `backend/ms_security/db/migration` son independientes de
 TypeORM y no se ejecutan con `npm run migration:run`. Las guías de recuperación

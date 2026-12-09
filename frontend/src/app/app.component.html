@@ -18,6 +18,7 @@
       <div class="nav-label">SEGUIMIENTO Y SERVICIOS</div>
       <button *ngIf="session" [class.active]="page==='tracking'" (click)="nav('tracking')"><span>◉</span> Seguimiento deportivo</button>
       <button [class.active]="page==='betting'" (click)="nav('betting')"><span>◇</span> {{isAdmin?'Administrar apuestas':'Apuestas deportivas'}}</button>
+      <button *ngIf="isAdmin" [class.active]="page==='ticket-sales-admin'" (click)="nav('ticket-sales-admin')"><span aria-hidden="true">▤</span> Administrar entradas</button>
       <button *ngIf="!isAdmin" [class.active]="page==='payment-methods'" (click)="nav('payment-methods')"><span>▣</span> Métodos de pago</button>
       <button [class.active]="page==='registrations'" (click)="nav('registrations')"><span>☷</span> Inscripciones</button>
       <button [class.active]="page==='players'" (click)="nav('players')"><span>♙</span> Jugadores</button>
@@ -27,7 +28,6 @@
       <button *ngIf="session" [class.active]="page==='own-profiles'" (click)="nav('own-profiles')"><span aria-hidden="true">✓</span> Mis perfiles</button>
       <button *ngIf="canFollowTeams" [class.active]="page==='team-follows'" (click)="nav('team-follows')"><span aria-hidden="true">☆</span> Mis equipos seguidos</button>
       <button *ngIf="canFollowTeams" [class.active]="page==='ticket-sales'" (click)="nav('ticket-sales')">Entradas</button>
-      <button *ngIf="isAdmin" [class.active]="page==='ticket-sales-admin'" (click)="nav('ticket-sales-admin')">Administrar entradas</button>
       <button *ngIf="canOpenChat" [class.active]="page==='direct-chat'" (click)="nav('direct-chat')"><span aria-hidden="true">◫</span> Chat <span class="chat-nav-count" *ngIf="chatInbox.totalUnread">{{chatInbox.totalUnread}}</span></button>
       <button *ngIf="session" [class.active]="page==='security-settings'" (click)="nav('security-settings')"><span>◇</span> Seguridad de cuenta</button>
       <div class="nav-label admin-label" *ngIf="isAdmin">ADMINISTRACIÓN</div>
