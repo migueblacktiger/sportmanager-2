@@ -6,7 +6,9 @@ import { CreateVenueLocalityDto } from './dto/create-venue-locality.dto';
 import { UpdateVenueLocalityDto } from './dto/update-venue-locality.dto';
 import { VenueLocality } from './entities/venue-locality.entity';
 import { VenueLocalityMapper } from './mappers/venue-locality.mapper';
-import { VenueLocalitiesRepository } from './repositories/venue-localities.repository';
+import {
+  VenueLocalitiesRepository, VenueLocalityCapacityConflictError,
+} from './repositories/venue-localities.repository';
 import { VenueLocalitiesService } from './venue-localities.service';
 
 describe('VenueLocalitiesService', () => {
@@ -16,6 +18,7 @@ describe('VenueLocalitiesService', () => {
     findById: jest.Mock;
     hasName: jest.Mock;
     save: jest.Mock;
+    saveWithCapacityGuard: jest.Mock;
     remove: jest.Mock;
   };
   let service: VenueLocalitiesService;
@@ -29,6 +32,7 @@ describe('VenueLocalitiesService', () => {
       normalizedName: 'norte',
       description: null,
       active: true,
+      capacity: null,
     }, overrides);
 
   beforeEach(() => {
@@ -38,6 +42,7 @@ describe('VenueLocalitiesService', () => {
       findById: jest.fn(),
       hasName: jest.fn().mockResolvedValue(false),
       save: jest.fn(),
+      saveWithCapacityGuard: jest.fn(),
       remove: jest.fn(),
     };
     service = new VenueLocalitiesService(
@@ -48,6 +53,7 @@ describe('VenueLocalitiesService', () => {
       if (!value.id) value.id = 1;
       return value;
     });
+    repository.saveWithCapacityGuard.mockImplementation(async (value: VenueLocality) => value);
   });
 
   it('creates a locality and trims/collapses whitespace for its name and uniqueness key', async () => {
@@ -60,11 +66,25 @@ describe('VenueLocalitiesService', () => {
       name: 'Norte VIP',
       description: 'Gradería norte',
       active: true,
+      capacity: null,
     });
     expect(repository.hasName).toHaveBeenCalledWith(1, 'norte vip', undefined);
     expect(repository.save).toHaveBeenCalledWith(expect.objectContaining({
       venueId: 1,
       normalizedName: 'norte vip',
+    }));
+  });
+
+  it('creates a locality with a capacity', async () => {
+    await expect(service.create(1, {
+      name: 'Sur',
+      capacity: 2500,
+    })).resolves.toMatchObject({
+      name: 'Sur',
+      capacity: 2500,
+    });
+    expect(repository.save).toHaveBeenCalledWith(expect.objectContaining({
+      capacity: 2500,
     }));
   });
 
@@ -131,6 +151,27 @@ describe('VenueLocalitiesService', () => {
     expect(repository.hasName).toHaveBeenCalledWith(1, 'norte', 3);
   });
 
+  it('updates locality capacity', async () => {
+    repository.findById.mockResolvedValue(locality(3, 1));
+
+    await expect(service.update(1, 3, { capacity: 1800 })).resolves.toMatchObject({
+      id: 3,
+      capacity: 1800,
+    });
+    expect(repository.saveWithCapacityGuard).toHaveBeenCalledWith(expect.objectContaining({
+      capacity: 1800,
+    }));
+  });
+
+  it('rejects reducing physical capacity below configured or committed inventory', async () => {
+    repository.findById.mockResolvedValue(locality(3, 1, { capacity: 200 }));
+    repository.saveWithCapacityGuard.mockRejectedValue(new VenueLocalityCapacityConflictError());
+
+    await expect(service.update(1, 3, { capacity: 100 }))
+      .rejects.toBeInstanceOf(ConflictException);
+    expect(repository.save).not.toHaveBeenCalled();
+  });
+
   it('updates status without losing the persisted normalized name', async () => {
     repository.findById.mockResolvedValue(locality(3, 1));
 
@@ -180,5 +221,32 @@ describe('VenueLocalitiesService', () => {
 
     await expect(validate(invalidName)).resolves.not.toHaveLength(0);
     await expect(validate(invalidActive)).resolves.not.toHaveLength(0);
+  });
+
+  it.each([
+    ['zero', 0],
+    ['negative', -1],
+    ['decimal', 1.5],
+    ['above the MySQL unsigned int range', 4_294_967_296],
+  ])('rejects a %s capacity', async (_label, capacity) => {
+    const createDto = Object.assign(new CreateVenueLocalityDto(), {
+      name: 'Norte',
+      capacity,
+    });
+    const updateDto = Object.assign(new UpdateVenueLocalityDto(), { capacity });
+
+    await expect(validate(createDto)).resolves.not.toHaveLength(0);
+    await expect(validate(updateDto)).resolves.not.toHaveLength(0);
+  });
+
+  it('allows the maximum MySQL unsigned int capacity and an unset capacity', async () => {
+    const maximum = Object.assign(new CreateVenueLocalityDto(), {
+      name: 'Norte',
+      capacity: 4_294_967_295,
+    });
+    const unset = Object.assign(new CreateVenueLocalityDto(), { name: 'Sur' });
+
+    await expect(validate(maximum)).resolves.toHaveLength(0);
+    await expect(validate(unset)).resolves.toHaveLength(0);
   });
 });

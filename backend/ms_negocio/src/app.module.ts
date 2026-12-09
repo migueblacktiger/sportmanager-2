@@ -32,6 +32,7 @@ import { PaymentMethodsModule } from './modules/payment-methods/payment-methods.
 import { BetsModule } from './modules/bets/bets.module';
 import { BetSettlementsModule } from './modules/bet-settlements/bet-settlements.module';
 import { TournamentVenuesModule } from './modules/tournament-venues/tournament-venues.module';
+import { TicketInventoryModule } from './modules/ticket-inventory/ticket-inventory.module';
 
 @Module({
   imports: [
@@ -65,6 +66,7 @@ import { TournamentVenuesModule } from './modules/tournament-venues/tournament-v
     BetsModule,
     BetSettlementsModule,
     TournamentVenuesModule,
+    TicketInventoryModule,
   ],
   controllers: [AppController],
   providers: [AppService],

@@ -1,6 +1,8 @@
 import {
-  IsBoolean, IsByteLength, IsOptional, IsString, Matches, MaxLength,
+  IsBoolean, IsByteLength, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min,
 } from 'class-validator';
+
+const MAX_CAPACITY = 4_294_967_295;
 
 export class CreateVenueLocalityDto {
   @IsString()
@@ -16,4 +18,10 @@ export class CreateVenueLocalityDto {
   @IsOptional()
   @IsBoolean()
   active?: boolean;
+
+  @IsOptional()
+  @IsInt({ message: 'La capacidad debe ser un numero entero' })
+  @Min(1, { message: 'La capacidad debe ser mayor que cero' })
+  @Max(MAX_CAPACITY, { message: `La capacidad no puede superar ${MAX_CAPACITY}` })
+  capacity?: number | null;
 }

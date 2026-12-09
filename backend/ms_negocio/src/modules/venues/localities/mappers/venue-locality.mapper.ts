@@ -13,6 +13,7 @@ export class VenueLocalityMapper {
     locality.normalizedName = this.normalizedName(locality.name);
     locality.description = dto.description ?? null;
     locality.active = dto.active ?? true;
+    locality.capacity = dto.capacity ?? null;
     return locality;
   }
 
@@ -23,6 +24,7 @@ export class VenueLocalityMapper {
     }
     if (dto.description !== undefined) locality.description = dto.description;
     if (dto.active !== undefined) locality.active = dto.active;
+    if (dto.capacity !== undefined) locality.capacity = dto.capacity;
     return locality;
   }
 
@@ -33,6 +35,7 @@ export class VenueLocalityMapper {
       name: locality.name,
       description: locality.description,
       active: locality.active,
+      capacity: locality.capacity ?? null,
     };
   }
 

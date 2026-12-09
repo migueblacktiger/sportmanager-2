@@ -7,7 +7,9 @@ import { UpdateVenueLocalityDto } from './dto/update-venue-locality.dto';
 import { VenueLocalityResponseDto } from './dto/venue-locality-response.dto';
 import { VenueLocality } from './entities/venue-locality.entity';
 import { VenueLocalityMapper } from './mappers/venue-locality.mapper';
-import { VenueLocalitiesRepository } from './repositories/venue-localities.repository';
+import {
+  VenueLocalitiesRepository, VenueLocalityCapacityConflictError, VenueLocalityNotFoundError,
+} from './repositories/venue-localities.repository';
 
 const DUPLICATE_CODES = ['ER_DUP_ENTRY'];
 const REFERENCE_CODES = ['ER_ROW_IS_REFERENCED_2', 'ER_ROW_IS_REFERENCED'];
@@ -53,7 +55,10 @@ export class VenueLocalitiesService {
 
     this.mapper.mergeEntity(locality, dto);
     await this.assertNameAvailable(venueId, locality.normalizedName, id);
-    return this.mapper.toResponseDto(await this.save(locality));
+    const saved = dto.capacity !== undefined
+      ? await this.saveWithCapacityGuard(locality)
+      : await this.save(locality);
+    return this.mapper.toResponseDto(saved);
   }
 
   async remove(venueId: number, id: number): Promise<{ message: string }> {
@@ -97,16 +102,34 @@ export class VenueLocalitiesService {
     try {
       return await this.repository.save(locality);
     } catch (error: unknown) {
-      if (this.hasCode(error, DUPLICATE_CODES)) {
-        throw new ConflictException(
-          'Ya existe una localidad con ese nombre en este escenario',
-        );
-      }
-      if (this.hasCode(error, MISSING_REFERENCE_CODES)) {
-        throw new NotFoundException('El escenario seleccionado ya no existe');
-      }
-      throw error;
+      this.throwForSaveError(error);
     }
+  }
+
+  private async saveWithCapacityGuard(locality: VenueLocality): Promise<VenueLocality> {
+    try {
+      return await this.repository.saveWithCapacityGuard(locality);
+    } catch (error: unknown) {
+      if (error instanceof VenueLocalityCapacityConflictError) {
+        throw new ConflictException(error.message);
+      }
+      if (error instanceof VenueLocalityNotFoundError) {
+        throw new NotFoundException(`Localidad con id ${locality.id} no encontrada`);
+      }
+      this.throwForSaveError(error);
+    }
+  }
+
+  private throwForSaveError(error: unknown): never {
+    if (this.hasCode(error, DUPLICATE_CODES)) {
+      throw new ConflictException(
+        'Ya existe una localidad con ese nombre en este escenario',
+      );
+    }
+    if (this.hasCode(error, MISSING_REFERENCE_CODES)) {
+      throw new NotFoundException('El escenario seleccionado ya no existe');
+    }
+    throw error;
   }
 
   private hasCode(error: unknown, codes: string[]): boolean {

@@ -11,7 +11,7 @@ async function bootstrap() {
   app.enableCors({
     origin: config.getOrThrow<string[]>('CORS_ORIGINS'),
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'Idempotency-Key'],
   });
   app.useGlobalPipes(new ValidationPipe({
     whitelist: true,

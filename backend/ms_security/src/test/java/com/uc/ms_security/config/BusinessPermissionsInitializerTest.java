@@ -23,7 +23,7 @@ import com.uc.ms_security.repository.RoleRepository;
 import com.uc.ms_security.service.AuthService;
 
 class BusinessPermissionsInitializerTest {
-    private static final int CURRENT_CATALOG_SIZE = 133;
+    private static final int CURRENT_CATALOG_SIZE = 136;
     private static final Map<String, String> EXPECTED = Map.ofEntries(
             Map.entry("POST /negocio/sports", "Sport"),
             Map.entry("GET /negocio/sports", "Sport"),
@@ -72,6 +72,11 @@ class BusinessPermissionsInitializerTest {
             Map.entry("POST /negocio/matches/{matchId}/audiences/bets", "MatchAudience"),
             Map.entry("GET /negocio/matches/{matchId}/audiences/bets", "MatchAudience"),
             Map.entry("DELETE /negocio/matches/{matchId}/audiences/bets/{fanId}", "MatchAudience"),
+            Map.entry("PATCH /negocio/matches/{matchId}/ticket-sale", "MatchTicketInventory"),
+            Map.entry(
+                    "PUT /negocio/matches/{matchId}/ticket-localities/{localityId}",
+                    "MatchTicketInventory"),
+            Map.entry("GET /negocio/matches/{matchId}/ticket-localities", "MatchTicketInventory"),
             Map.entry("POST /negocio/tournaments/{tournamentId}/matches/{matchId}/tracking", "MatchTracking"),
             Map.entry("GET /negocio/tournaments/{tournamentId}/matches/{matchId}/tracking", "MatchTracking"),
             Map.entry("GET /negocio/tournaments/{tournamentId}/matches/{matchId}/tracking/eligible-players", "MatchTracking"),
@@ -111,6 +116,16 @@ class BusinessPermissionsInitializerTest {
             Map.entry("GET /negocio/venues/{venueId}/localities/{localityId}", "VenueLocality"),
             Map.entry("PATCH /negocio/venues/{venueId}/localities/{localityId}", "VenueLocality"),
             Map.entry("DELETE /negocio/venues/{venueId}/localities/{localityId}", "VenueLocality")
+    );
+    private static final Map<String, String> EXPECTED_USER_PERMISSIONS = Map.of(
+            "GET /negocio/me/profiles", "OwnProfiles",
+            "PUT /negocio/me/profiles", "OwnProfiles",
+            "GET /negocio/ticket-sales/matches", "TicketSale",
+            "GET /negocio/ticket-sales/matches/{matchId}/localities", "TicketSale",
+            "POST /negocio/ticket-sales/matches/{matchId}/reservations", "TicketReservation",
+            "GET /negocio/me/ticket-reservations", "TicketReservation",
+            "GET /negocio/me/ticket-reservations/{reservationId}", "TicketReservation",
+            "PATCH /negocio/me/ticket-reservations/{reservationId}/cancel", "TicketReservation"
     );
 
     private PermissionRepository permissionRepository;
@@ -202,6 +217,12 @@ class BusinessPermissionsInitializerTest {
         assertEquals("TournamentPhase", permissions.get("GET /negocio/phases/{id}").getModel());
         assertEquals("TournamentPhase", permissions.get("PATCH /negocio/phases/{id}").getModel());
         assertEquals("TournamentPhase", permissions.get("DELETE /negocio/phases/{id}").getModel());
+        assertEquals("MatchTicketInventory", permissions.get(
+                "PATCH /negocio/matches/{matchId}/ticket-sale").getModel());
+        assertEquals("MatchTicketInventory", permissions.get(
+                "PUT /negocio/matches/{matchId}/ticket-localities/{localityId}").getModel());
+        assertEquals("MatchTicketInventory", permissions.get(
+                "GET /negocio/matches/{matchId}/ticket-localities").getModel());
         assertTrue(assignments.values().stream().allMatch(a -> a.getRole().getId().equals(73L)));
         verify(roleRepository).findByNameIgnoreCaseForUpdate(AuthService.ADMIN_ROLE);
         verifyNoMoreInteractions(roleRepository);
@@ -351,27 +372,75 @@ class BusinessPermissionsInitializerTest {
     }
 
     @Test
-    void ownProfileSeedGrantsOnlyGetAndPutToUsuarioAndPreservesRevocation() {
+    void userSeedGrantsOwnProfileAndTicketPermissionsAndPreservesRevocation() {
         Role user = role(81L, AuthService.DEFAULT_ROLE);
         when(roleRepository.findByNameIgnoreCaseForUpdate(AuthService.DEFAULT_ROLE)).thenReturn(Optional.of(user));
         var arguments = new DefaultApplicationArguments("--seed-own-profile-permissions");
 
         initializer.run(arguments);
-        var expected = Map.of("GET /negocio/me/profiles", "OwnProfiles", "PUT /negocio/me/profiles", "OwnProfiles");
-        assertEquals(expected, permissionModels(expected));
-        assertEquals(2, permissions.size());
-        assertEquals(2, assignments.size());
-        String revoked = pair(user.getId(), permissions.get("GET /negocio/me/profiles").getId());
-        String retained = pair(user.getId(), permissions.get("PUT /negocio/me/profiles").getId());
-        assertTrue(assignments.containsKey(revoked));
-        assertTrue(assignments.containsKey(retained));
+        assertEquals(EXPECTED_USER_PERMISSIONS, permissionModels(EXPECTED_USER_PERMISSIONS));
+        assertEquals(EXPECTED_USER_PERMISSIONS.size(), permissions.size());
+        assertEquals(EXPECTED_USER_PERMISSIONS.size(), assignments.size());
+        assertTrue(assignments.values().stream().allMatch(a -> a.getRole().getId().equals(user.getId())));
+        String revokedProfile = pair(user.getId(), permissions.get("GET /negocio/me/profiles").getId());
+        String revokedTicketSale = pair(
+                user.getId(),
+                permissions.get("GET /negocio/ticket-sales/matches").getId());
+        String retainedProfile = pair(user.getId(), permissions.get("PUT /negocio/me/profiles").getId());
+        String retainedTicketSale = pair(
+                user.getId(),
+                permissions.get("GET /negocio/ticket-sales/matches/{matchId}/localities").getId());
+        assertTrue(assignments.containsKey(revokedProfile));
+        assertTrue(assignments.containsKey(revokedTicketSale));
+        assertTrue(assignments.containsKey(retainedProfile));
+        assertTrue(assignments.containsKey(retainedTicketSale));
 
-        assignments.remove(revoked);
+        assignments.remove(revokedProfile);
+        assignments.remove(revokedTicketSale);
         initializer.run(arguments);
-        assertEquals(2, permissions.size());
-        assertEquals(1, assignments.size());
-        assertTrue(assignments.containsKey(retained));
+        assertEquals(EXPECTED_USER_PERMISSIONS.size(), permissions.size());
+        assertEquals(6, assignments.size());
+        assertFalse(assignments.containsKey(revokedProfile));
+        assertFalse(assignments.containsKey(revokedTicketSale));
+        assertTrue(assignments.containsKey(retainedProfile));
+        assertTrue(assignments.containsKey(retainedTicketSale));
         verify(roleRepository, never()).findByNameIgnoreCaseForUpdate(AuthService.ADMIN_ROLE);
+    }
+
+    @Test
+    void ticketPermissionsAreAssignedOnlyToTheirIntendedRoles() {
+        Role user = role(81L, AuthService.DEFAULT_ROLE);
+        when(roleRepository.findByNameIgnoreCaseForUpdate(AuthService.DEFAULT_ROLE)).thenReturn(Optional.of(user));
+        var arguments = new DefaultApplicationArguments(
+                "--seed-business-permissions",
+                "--seed-own-profile-permissions");
+
+        initializer.run(arguments);
+
+        assertEquals(CURRENT_CATALOG_SIZE + EXPECTED_USER_PERMISSIONS.size(), permissions.size());
+        assertEquals(CURRENT_CATALOG_SIZE, assignments.values().stream()
+                .filter(a -> a.getRole().getId().equals(administrator.getId())).count());
+        assertEquals(EXPECTED_USER_PERMISSIONS.size(), assignments.values().stream()
+                .filter(a -> a.getRole().getId().equals(user.getId())).count());
+        EXPECTED.keySet().stream()
+                .filter(key -> key.contains("/ticket-"))
+                .forEach(key -> {
+                    Permission permission = permissions.get(key);
+                    assertTrue(assignments.containsKey(pair(administrator.getId(), permission.getId())));
+                    assertFalse(assignments.containsKey(pair(user.getId(), permission.getId())));
+                });
+        EXPECTED_USER_PERMISSIONS.keySet().stream()
+                .forEach(key -> {
+                    Permission permission = permissions.get(key);
+                    assertTrue(assignments.containsKey(pair(user.getId(), permission.getId())));
+                    assertFalse(assignments.containsKey(pair(administrator.getId(), permission.getId())));
+                });
+
+        Map<String, Permission> originalPermissions = new LinkedHashMap<>(permissions);
+        Map<String, RolePermission> originalAssignments = new LinkedHashMap<>(assignments);
+        initializer.run(arguments);
+        assertEquals(originalPermissions, permissions);
+        assertEquals(originalAssignments, assignments);
     }
 
     @Test
